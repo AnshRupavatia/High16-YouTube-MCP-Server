@@ -6,4 +6,6 @@ Entry point to the team's second brain.
 - projects/ : active deadlines
 - areas/ : ongoing responsibilities
 - resources/ : reference material
+  - [[mcp-tool-contracts]]
+  - [[playlist-confirmation-and-constraints]]
 - archive/ : inactive
