@@ -8,4 +8,7 @@ Entry point to the team's second brain.
 - resources/ : reference material
   - [[mcp-tool-contracts]]
   - [[playlist-confirmation-and-constraints]]
+  - [[user-profile-model]]
+  - [[engagement-date-provenance]]
+  - [[fixture-and-ci-strategy]]
 - archive/ : inactive
