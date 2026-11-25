@@ -8,4 +8,6 @@ Entry point to the team's second brain.
 - resources/ : reference material
   - [[mcp-tool-contracts]]
   - [[playlist-confirmation-and-constraints]]
+  - [[oauth-testing-mode]]
+  - [[youtube-quota-and-cache]]
 - archive/ : inactive

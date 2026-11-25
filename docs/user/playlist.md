@@ -20,6 +20,37 @@ python -m youtube_mcp.approval --db PATH_TO_DATABASE PROPOSAL_ID
 
 Return to the MCP client and call `create_playlist` with only the `proposal_id`. It should return the resulting playlist URL, per-item outcomes and analysis. Repeating the call returns the recorded result. If it returns `writing` or `reconcile`, check the account for partial results before taking further action. Keep the proposal database in a directory accessible only to the local user.
 
+## Google credentials and read-only check
+
+In the team Google Cloud project, enable YouTube Data API v3 and configure the Google Auth Platform consent screen. For an External app in Testing, add your Google account under Audience → Test users. Add `openid` and `https://www.googleapis.com/auth/youtube.readonly` under Data Access. Create a Desktop app client and save its downloaded JSON outside the repo.
+
+From the repository's PowerShell window, set the path to your local file. Sign in with the test account when the browser opens.
+
+```powershell
+$env:YOUTUBE_MCP_OAUTH_CLIENT_FILE = (Read-Host 'Paste the Desktop OAuth JSON path').Trim('"')
+.\.venv\Scripts\youtube-mcp.exe login
+.\.venv\Scripts\youtube-mcp.exe status
+.\.venv\Scripts\youtube-mcp.exe live-check
+```
+
+The live check refreshes the stored grant and verifies the saved channel with at most two YouTube Data API read attempts. It reports a redacted result. Use `youtube-mcp run` as the stdio command, with the same environment variable set where the MCP client starts the server.
+
+## Google write consent
+
+For a server launched with `youtube-mcp run`, the approval command uses `state.sqlite` in the per-user `high16-youtube-mcp` application data directory. To print the database path locally, run:
+
+```text
+python -c "from platformdirs import user_data_path; print(user_data_path('high16-youtube-mcp', appauthor=False) / 'state.sqlite')"
+```
+
+After signing in with `youtube-mcp login` and approving a preview, grant write access from your terminal when the server asks for it:
+
+```text
+youtube-mcp authorize-write PROPOSAL_ID
+```
+
+Use the Google account and YouTube channel from the preview. The command opens a fresh Google consent screen and verifies both identities. Return to the MCP client and call `create_playlist` to create the approved playlist. Every new proposal still needs its own local approval. `youtube-mcp logout` clears the stored grant and account data.
+
 ## Developer integration
 
 Construct `PlaylistService` with the provider, quota manager and proposal database and pass it to `build_server`. Feature owners can supply additional `Tool` declarations whose handlers accept a validated Pydantic argument object and return a JSON-compatible dictionary. Handlers should report failures as `ToolError`. Reserve stdout for stdio. Supply a per-tool quota counter when wiring the real provider. Only the playlist creation tool is registered with a write annotation.

@@ -5,10 +5,27 @@ import json
 import re
 import sys
 from pathlib import Path
+from time import time
 
 from .playlists import preview
-from .proposal_store import ProposalStore
-from .schemas import ToolError
+from .proposal_store import ProposalStore, StoredProposal
+from .schemas import Account, ToolError
+
+
+def verify_write_approval(store: ProposalStore, reviewed: StoredProposal, account: Account) -> None:
+    current = store.get(reviewed.proposal.id)
+    proposal = current.proposal
+    if current.digest != reviewed.digest:
+        raise ToolError("INVALID_PROPOSAL", "The proposal changed.", "Review a new preview.")
+    if (account.id, account.channel_id) != (proposal.account_id, proposal.channel_id):
+        raise ToolError("ACCOUNT_CHANGED", "The account or channel differs from the preview.", "Generate a new preview.")
+    if proposal.expires_at <= time():
+        raise ToolError("PROPOSAL_EXPIRED", "The proposal has expired.", "Generate a new preview.")
+    if current.state != "pending" or proposal.failures or not current.approved:
+        raise ToolError(
+            "CONFIRMATION_REQUIRED", "A feasible pending proposal needs local approval.",
+            "Review and approve an exact preview before requesting write consent.",
+        )
 
 
 def main() -> int:
