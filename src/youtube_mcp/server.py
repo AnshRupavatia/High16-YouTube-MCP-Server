@@ -38,6 +38,7 @@ def build_server(
     skills_dir: Path,
     features: Iterable[Tool] = (),
     call_quota_units: Callable[[], int | None] = lambda: None,
+    auth_status: Callable[[], dict] | None = None,
 ) -> Server:
     server = Server("high16-youtube")
     tools = [
@@ -46,7 +47,7 @@ def build_server(
              lambda args: playlists.create(args.proposal_id), False),
         Tool("quota_status", "Read quota status.", Model, lambda _: playlists.quota.status()),
         Tool("auth_status", "Check the active account's YouTube access.", Model,
-             lambda _: {"can_write": playlists.provider.account().can_write}),
+             lambda _: auth_status() if auth_status else {"can_write": playlists.provider.account().can_write}),
         *features,
     ]
     by_name = {tool.name: tool for tool in tools}

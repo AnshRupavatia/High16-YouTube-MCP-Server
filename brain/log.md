@@ -1,6 +1,18 @@
 # Brain Log
 Record every brain-ingest / brain-refine / brain-query run here (date, who, what).
 
+- 2026-11-26 · Sachin workstream · The user ran the capped read-only check from a fresh Windows PowerShell process. The saved grant refreshed and the live YouTube channel matched. The result is recorded in the local acceptance notes.
+
+- 2026-11-26 · Sachin workstream · Recorded the user's successful read-only login and saved credential status. Manually added [[oauth-testing-mode]] and [[youtube-quota-and-cache]] and added a capped channel-check command for live refresh evidence.
+
+- 2026-11-26 · Sachin workstream · Codex implemented fresh desktop write consent gated by a locally approved proposal. Synthetic checks covered consent refusal, different accounts and channels, approval changes during consent, and a confirmed write with the matching grant.
+
+- 2026-11-26 · Sachin workstream · Codex implemented local desktop OAuth and the login, logout, status and run CLI commands. Synthetic fixtures exercised the loopback callback, PKCE and state validation, refresh, logout cleanup and stdio. Live Google consent and write-scope re-consent are pending.
+
+- 2026-11-26 · Sachin workstream · Codex integrated the cache and quota ledger with the adapter. Mocked requests covered cache hits, account isolation, retry accounting, whole-playlist preflight, and a shared SQLite transaction for the write claim and reservation. Live OAuth integration is pending.
+
+- 2026-11-26 · Sachin workstream · Codex implemented the Phase 2 YouTube Data API adapter and exercised it with mocked HTTP responses. Tests covered pagination caps, missing videos, date provenance, structured failures, and no retry for uncertain writes. Live authentication and quota integration are pending.
+
 - 2026-11-24 · Ansh workstream · Codex drafted [[mcp-tool-contracts]] and [[playlist-confirmation-and-constraints]] for review. The shared ingest skill was unavailable, so this was a manual import.
 - 2026-11-24 · AI session · Goal: verify the playlist flow in isolation. The official MCP client exercised the fixture service over stdio. The pure selection tests exposed an overshoot case with a fixed item count and now cover it.
 - 2026-11-25 · Utkarsh workstream · Authored [[user-profile-model]], [[engagement-date-provenance]], and [[fixture-and-ci-strategy]] for FR-3, FR-4/TBD-3, and CI/testing gates.

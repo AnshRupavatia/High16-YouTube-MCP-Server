@@ -77,11 +77,14 @@ class ProposalStore:
 
     def claim(self, reviewed: StoredProposal) -> bool:
         with closing(self._connect()) as db, db:
-            return db.execute(
-                """UPDATE playlist_proposals SET state='writing'
-                   WHERE id=? AND digest=? AND approved_digest=digest AND state='pending' AND ? > ?""",
-                (reviewed.proposal.id, reviewed.digest, reviewed.proposal.expires_at, time()),
-            ).rowcount == 1
+            return self.claim_in_transaction(db, reviewed)
+
+    def claim_in_transaction(self, db: sqlite3.Connection, reviewed: StoredProposal) -> bool:
+        return db.execute(
+            """UPDATE playlist_proposals SET state='writing'
+               WHERE id=? AND digest=? AND approved_digest=digest AND state='pending' AND ? > ?""",
+            (reviewed.proposal.id, reviewed.digest, reviewed.proposal.expires_at, time()),
+        ).rowcount == 1
 
     def record(self, proposal_id: str, remote_id: str | None, outcomes: list[dict], state: str) -> None:
         with closing(self._connect()) as db, db:
