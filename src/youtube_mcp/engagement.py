@@ -15,6 +15,7 @@ from .schemas import (
     Model,
     Quota,
     QuotaEstimate,
+    Subscription,
     ToolError,
     UserLibrary,
     Video,
@@ -77,6 +78,18 @@ def _ranked_shares(counts: Counter[str], denominator: int, limit: int = 10) -> l
     ]
 
 
+def _ranked_channels(videos: list[Video], subscriptions: tuple[Subscription, ...] = ()) -> list[dict]:
+    names = {video.channel_id: video.channel_title for video in videos if video.channel_title}
+    names.update({sub.channel.id: sub.channel.title for sub in subscriptions if sub.channel.title})
+    counts = Counter(video.channel_id for video in videos)
+    counts.update(sub.channel.id for sub in subscriptions)
+    return [
+        {"channel_id": row["name"], "name": names.get(row["name"], row["name"]),
+         "count": row["count"], "share": row["share"]}
+        for row in _ranked_shares(counts, sum(counts.values()))
+    ]
+
+
 def _duration_stats(videos: list[Video]) -> dict:
     buckets = {label: 0 for label, _, _ in DURATION_BUCKETS}
     durations = [v.duration_seconds for v in videos if v.duration_seconds >= 0]
@@ -106,9 +119,6 @@ def _summarize_period(
     granularity: Literal["month", "quarter"],
 ) -> dict:
     videos: dict[str, Video] = {}
-    channel_counts: Counter[str] = Counter()
-    category_counts: Counter[str] = Counter()
-    subscription_count = 0
 
     for entry in library.likes:
         ts, _ = _entry_date(entry, is_like=True)
@@ -120,33 +130,27 @@ def _summarize_period(
         if _to_period(ts, granularity) == period:
             videos.setdefault(entry.video.id, entry.video)
 
-    for sub in library.subscriptions:
-        if _to_period(sub.subscribed_at, granularity) == period:
-            channel_counts[sub.channel.title] += 1
-            subscription_count += 1
-
+    subscriptions = tuple(
+        sub for sub in library.subscriptions if _to_period(sub.subscribed_at, granularity) == period
+    )
     unique_videos = list(videos.values())
-    for video in unique_videos:
-        channel_counts[video.channel_title] += 1
-        if video.category:
-            category_counts[video.category] += 1
+    category_counts = Counter(video.category for video in unique_videos if video.category)
 
     return {
         "period": period,
         "video_count": len(unique_videos),
-        "subscription_count": subscription_count,
-        "top_channels": _ranked_shares(channel_counts, sum(channel_counts.values())),
+        "subscription_count": len(subscriptions),
+        "top_channels": _ranked_channels(unique_videos, subscriptions),
         "top_categories": _ranked_shares(category_counts, sum(category_counts.values())),
         "duration": _duration_stats(unique_videos),
     }
 
 
 def _source_breakdown(videos: list[Video]) -> dict:
-    channels = Counter(v.channel_title for v in videos)
     categories = Counter(v.category for v in videos if v.category)
     return {
         "video_count": len(videos),
-        "top_channels": _ranked_shares(channels, len(videos)),
+        "top_channels": _ranked_channels(videos),
         "top_categories": _ranked_shares(categories, len(videos)),
         "duration": _duration_stats(videos),
     }
@@ -187,15 +191,7 @@ class EngagementService:
                 self.provider.uploads(sub.channel, limit=self.SUBSCRIPTION_UPLOAD_SAMPLE_LIMIT)
             )
 
-        channel_counts: Counter[str] = Counter()
-        category_counts: Counter[str] = Counter()
-        for video in unique_videos:
-            channel_counts[video.channel_title] += 1
-            if video.category:
-                category_counts[video.category] += 1
-
-        sub_channels = Counter(sub.channel.title for sub in library.subscriptions)
-        combined_channels = channel_counts + sub_channels
+        category_counts = Counter(video.category for video in unique_videos if video.category)
 
         likes_trend: Counter[str] = Counter()
         like_date_sources: set[str] = set()
@@ -228,8 +224,8 @@ class EngagementService:
             gran_b: Literal["month", "quarter"] = "quarter" if "Q" in args.period_b else "month"
             sum_a = _summarize_period(library, args.period_a, gran_a)
             sum_b = _summarize_period(library, args.period_b, gran_b)
-            ch_a = {item["name"] for item in sum_a["top_channels"]}
-            ch_b = {item["name"] for item in sum_b["top_channels"]}
+            ch_a = {item["channel_id"]: item["name"] for item in sum_a["top_channels"]}
+            ch_b = {item["channel_id"]: item["name"] for item in sum_b["top_channels"]}
             cat_a = {item["name"]: item["count"] for item in sum_a["top_categories"]}
             cat_b = {item["name"]: item["count"] for item in sum_b["top_categories"]}
             all_cats = sorted(set(cat_a) | set(cat_b))
@@ -238,8 +234,8 @@ class EngagementService:
             comparison = {
                 "period_a": sum_a,
                 "period_b": sum_b,
-                "new_top_channels": sorted(ch_b - ch_a),
-                "dropped_top_channels": sorted(ch_a - ch_b),
+                "new_top_channels": sorted(ch_b[cid] for cid in ch_b.keys() - ch_a.keys()),
+                "dropped_top_channels": sorted(ch_a[cid] for cid in ch_a.keys() - ch_b.keys()),
                 "category_shifts": {c: cat_b.get(c, 0) - cat_a.get(c, 0) for c in all_cats},
                 "mean_duration_delta_seconds": (
                     round(mean_b - mean_a, 2) if mean_a is not None and mean_b is not None else None
@@ -275,7 +271,7 @@ class EngagementService:
                     "duration": _duration_stats(sampled_sub_uploads),
                 },
             },
-            "top_channels": _ranked_shares(combined_channels, sum(combined_channels.values())),
+            "top_channels": _ranked_channels(unique_videos, library.subscriptions),
             "top_categories": _ranked_shares(category_counts, len(unique_videos)),
             "duration_preferences": _duration_stats(unique_videos),
             "trends": {
