@@ -8,7 +8,7 @@ python -m pytest
 python -m ruff check src tests
 ```
 
-For an offline demo, configure a stdio MCP client with the Python environment executable as its command and two arguments. Pass the absolute path to `tests/playlist_fixture.py` first, then an absolute path to a new SQLite file in a private directory. The fixture has no network access and creates only simulated playlists.
+For an offline demo, configure a stdio MCP client with the Python environment executable as its command and two arguments. Pass the absolute path to `tests/playlist_fixture.py` first, then an absolute path to a new SQLite file in a private directory. The fixture uses synthetic data and creates simulated playlists without contacting YouTube.
 
 For all nine tools and a seed-video demo, use `tests/team_fixture.py` with the same command and arguments. Start with `get_video_details` and `find_similar_videos` on the synthetic video ID `vidsrc00001`. Then use the following arguments for `propose_playlist`, with the first ranked ID as the seed.
 

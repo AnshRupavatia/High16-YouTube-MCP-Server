@@ -16,7 +16,7 @@ Both clients used synthetic fixture data. The automated evidence is in [the comb
 
 ## Repeat in Inspector
 
-Run from the repository root with the project Python environment activated. Pass the same temporary database path to Inspector and the terminal approval command. Use the fixture launch parameters below.
+Run these commands in Windows PowerShell 5.1 from the repository root with the project Python environment activated. The seed list uses Windows PowerShell's native argument quoting. Pass the same temporary database path to Inspector and the terminal approval command.
 
 ```powershell
 $python = (Get-Command python).Source
@@ -27,7 +27,7 @@ npx.cmd --yes @modelcontextprotocol/inspector@0.17.2 --cli $python $fixture $db 
 npx.cmd --yes @modelcontextprotocol/inspector@0.17.2 --cli $python $fixture $db --method tools/call --tool-name find_similar_videos --tool-arg video=vidsrc00001
 ```
 
-Call `propose_playlist` using the [combined fixture example](../user/playlist.md). For the PowerShell Inspector CLI, pass each field as a separate `--tool-arg` value. The seed list uses an escaped JSON array.
+Call `propose_playlist` using the [combined fixture example](../user/playlist.md). Pass each field as a separate `--tool-arg` value. In an MCP client with a JSON input field, paste the example directly.
 
 ```powershell
 npx.cmd --yes @modelcontextprotocol/inspector@0.17.2 --cli $python $fixture $db --method tools/call --tool-name propose_playlist --tool-arg 'topic=Laser interferometry' 'target_seconds=590' 'max_seconds=600' 'count=1' 'language=en' 'seed_video_ids=[\"vidsrch0001\"]'
