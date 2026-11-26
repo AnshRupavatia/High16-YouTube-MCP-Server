@@ -6,6 +6,8 @@ Entry point to the team's second brain.
   - [[similarity-techniques]]
   - [[channel-features]]
   - [[skills-and-second-brain-workflow]]
+  - [[mcp-tool-contract-research]]
+  - [[playlist-approval-research]]
 - projects/ : active deadlines
 - areas/ : ongoing responsibilities
 - resources/ : reference material
