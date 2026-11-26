@@ -18,3 +18,4 @@ Record every brain-ingest / brain-refine / brain-query run here (date, who, what
 - 2026-11-25 · Utkarsh workstream · Authored [[user-profile-model]], [[engagement-date-provenance]], and [[fixture-and-ci-strategy]] for FR-3, FR-4/TBD-3, and CI/testing gates.
 - 2026-11-25 · Vraj Vashi · Published `skills/brain-ingest/SKILL.md` with distilled seed note [[second-brain-method]].
 - 2026-11-25 · Vraj Vashi · Ran `brain-ingest` to add [[similarity-techniques]], [[channel-features]], and [[skills-and-second-brain-workflow]] to `brain/inbox/`.
+- 2026-11-26 · Ansh workstream · Applied `brain-ingest` to [[mcp-tool-contract-research]] and [[playlist-approval-research]]. The inbox entries link to the original distilled notes and to PRs #2 and #3.

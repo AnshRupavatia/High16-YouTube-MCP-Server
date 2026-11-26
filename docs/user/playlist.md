@@ -10,9 +10,13 @@ python -m ruff check src tests
 
 For an offline demo, configure a stdio MCP client with the Python environment executable as its command and two arguments. Pass the absolute path to `tests/playlist_fixture.py` first, then an absolute path to a new SQLite file in a private directory. The fixture has no network access and creates only simulated playlists.
 
-For all nine tools and a seed-video demo, use `tests/team_fixture.py` with the same command and arguments. Start with `get_video_details` on the synthetic video ID `vidsrc00001`.
+For all nine tools and a seed-video demo, use `tests/team_fixture.py` with the same command and arguments. Start with `get_video_details` and `find_similar_videos` on the synthetic video ID `vidsrc00001`. Then use the following arguments for `propose_playlist`, with the first ranked ID as the seed.
 
-Call `propose_playlist` with `{"topic":"science","target_seconds":600,"max_seconds":325,"language":"en"}`. The result contains a proposal ID, title, visibility, running durations and estimated write units. With no target, the desired number of videos defaults to ten. A failed constraint makes the preview ineligible for approval. Proposals expire after 24 hours.
+```json
+{"topic":"Laser interferometry","target_seconds":590,"max_seconds":600,"count":1,"language":"en","seed_video_ids":["vidsrch0001"]}
+```
+
+For the standalone `playlist_fixture.py` instead, use `{"topic":"science","target_seconds":600,"max_seconds":325,"language":"en"}`. Preview results include the proposal ID, title, visibility, running durations and estimated write units. With no target, the desired number of videos defaults to ten. A failed constraint makes the preview ineligible for approval. Proposals expire after 24 hours.
 
 Open your own terminal and run the following command with the same database file and the returned ID. Read the preview, then type the proposal ID at the prompt if you approve.
 
@@ -21,6 +25,8 @@ python -m youtube_mcp.approval --db PATH_TO_DATABASE PROPOSAL_ID
 ```
 
 Return to the MCP client and call `create_playlist` with only the `proposal_id`. It should return the resulting playlist URL, per-item outcomes and analysis. Repeating the call returns the recorded result. If it returns `writing` or `reconcile`, check the account for partial results before taking further action. Keep the proposal database in a directory accessible only to the local user.
+
+The [Stage 3b rehearsal record](../testing/ansh-stage3b.md) shows how to repeat the flow in MCP Inspector.
 
 ## Google credentials and read-only check
 

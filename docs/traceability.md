@@ -1,6 +1,6 @@
 # Implementation traceability
 
-The [SRS](TEAM_High_16_SRS.docx) is the baseline. The [acceptance matrix](../IMPLEMENTATION_PLAN.md#requirement-acceptance-matrix) lists all requirements, decisions and owners. This page records the local evidence for the integrated team workstreams.
+The [SRS](TEAM_High_16_SRS.docx) is the baseline. The [acceptance matrix](../IMPLEMENTATION_PLAN.md#requirement-acceptance-matrix) lists requirements, decisions, and owners. Integration evidence is tracked in [PR #3](https://github.com/AnshRupavatia/High16-YouTube-MCP-Server/pull/3).
 
 | Requirements | Implementation | Evidence | Skill and knowledge note |
 | --- | --- | --- | --- |
@@ -10,5 +10,6 @@ The [SRS](TEAM_High_16_SRS.docx) is the baseline. The [acceptance matrix](../IMP
 | FR-5.5, FR-5.7–FR-5.9, NFR-6–NFR-9, BR-4 | `approval.py`, `proposal_store.py`, `playlists.py` | Fixture tests for account and channel changes, expiry, missing channel, declines, spoofed confirmation, concurrent claims, partial failures, unknown status and replay | `video-to-playlist`, [approval ADR](adr/0001-playlist-approval.md) |
 | FR-5.6, FR-6, FR-7, TQ-6 | `PlaylistService`, OAuth, provider, cache and quota ledger | Mocked HTTP integration, actual SQLite accounting, and rejection before provider calls. [Read-only live evidence](testing/sachin-acceptance.md) records the team member's prior check. | [Provider ADR](adr/0002-provider-auth-quota.md) |
 | FR-8.1–FR-8.5, IR-1, IR-2, NFR-12 | `cli.py`, `server.py` | Official SDK subprocess tests verify all nine registrations and both resources. The CLI supplies an attempt counter for redacted tool logs. | [MCP note](../brain/resources/mcp-tool-contracts.md) |
-| SK-1, SK-8 | [Skill](../skills/video-to-playlist/SKILL.md) | Combined fixture exercises seed metadata, similarity, preview, refusal before approval and creation through one MCP session. An interactive skill rehearsal remains open. | [playlist note](../brain/resources/playlist-confirmation-and-constraints.md) |
+| SK-1, SK-8, NFR-19 | [Skill](../skills/video-to-playlist/SKILL.md) and [combined workflow test](../tests/test_team_workflow.py) | [Stage 3b rehearsal](testing/ansh-stage3b.md) records the Python SDK and the independent Inspector client, terminal decline and approval, simulated creation, and replay. | [Playlist approval research](../brain/inbox/playlist-approval-research.md) |
+| SK-3, SB-1 | [Brain inbox](../brain/inbox/) | The [vault log](../brain/log.md) records Ansh's two notes and links them to PRs #2 and #3. | [MCP contract research](../brain/inbox/mcp-tool-contract-research.md) |
 | SE-1, SE-2, SE-3, SE-5, SE-7 | SRS, this matrix, [design](design/playlist.md), [approval ADR](adr/0001-playlist-approval.md), [user guide](user/playlist.md) | Local document inspection. Team review and linked GitHub evidence pending. | [MCP note](../brain/resources/mcp-tool-contracts.md) |

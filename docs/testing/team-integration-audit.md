@@ -13,7 +13,7 @@ The integration branch combines Ansh's playlist/MCP commits, Sachin's provider/O
 
 | Owner | Resume from | First remaining work |
 | --- | --- | --- |
-| Ansh | Stage 3b testing and evidence | Run the product skill interactively with the combined fixture and verify the second MCP client. Close outstanding Stage 1 note ingestion and link the PR and any issues to traceability. After sign-off, prepare the Stage 4 changelog and tag. |
+| Ansh | Stage 3b follow-up ready for review | The [rehearsal](ansh-stage3b.md) records the second MCP client and terminal approval checks. The two Stage 1 notes are in the inbox and linked to traceability. Prepare the Stage 4 changelog and tag after sign-off. |
 | Sachin | Stage 3b provider verification | Confirm the project's quota settings and record credential store behavior on other target platforms. Give Utkarsh the capped read-only check and its setup requirements for the scheduled workflow. |
 | Vraj | Stage 2 closeout and Stage 3b similarity testing | Deliver the brain-refine skill and complete the architecture and similarity ADR with weights and timings. Verify default result size and ranking behavior on both CI platforms. |
 | Utkarsh | Stage 3b testing and CI | Review the new analytics regression cases and publish the cross-platform CI results and defect log. Wire the separate scheduled quota-limited check and rehearse local-check and brain-query. |
