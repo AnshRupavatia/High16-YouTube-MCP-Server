@@ -1,0 +1,27 @@
+name: Live Check (Scheduled)
+
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+jobs:
+  live-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: uv sync
+      - name: Run quota-limited live check (max 2 read attempts)
+        env:
+          YOUTUBE_OAUTH_CLIENT_JSON: ${{ secrets.YOUTUBE_OAUTH_CLIENT_JSON }}
+        run: uv run python scripts/run_live_check.py
+      - name: Upload live check report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-check-report
+          path: live-check-report.json
