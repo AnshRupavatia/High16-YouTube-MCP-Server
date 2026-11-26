@@ -8,9 +8,15 @@ python -m pytest
 python -m ruff check src tests
 ```
 
-For an offline demo, configure a stdio MCP client with the Python environment executable as its command and two arguments. Pass the absolute path to `tests/playlist_fixture.py` first, then an absolute path to a new SQLite file in a private directory. The fixture has no network access and creates only simulated playlists.
+For an offline demo, configure a stdio MCP client with the Python environment executable as its command and two arguments. Pass the absolute path to `tests/playlist_fixture.py` first, then an absolute path to a new SQLite file in a private directory. The fixture uses synthetic data and creates simulated playlists without contacting YouTube.
 
-Call `propose_playlist` with `{"topic":"science","target_seconds":600,"max_seconds":325,"language":"en"}`. The result contains a proposal ID, title, visibility, running durations and estimated write units. With no target, the desired number of videos defaults to ten. A failed constraint makes the preview ineligible for approval. Proposals expire after 24 hours.
+For all nine tools and a seed-video demo, use `tests/team_fixture.py` with the same command and arguments. Start with `get_video_details` and `find_similar_videos` on the synthetic video ID `vidsrc00001`. Then use the following arguments for `propose_playlist`, with the first ranked ID as the seed.
+
+```json
+{"topic":"Laser interferometry","target_seconds":590,"max_seconds":600,"count":1,"language":"en","seed_video_ids":["vidsrch0001"]}
+```
+
+For the standalone `playlist_fixture.py` instead, use `{"topic":"science","target_seconds":600,"max_seconds":325,"language":"en"}`. Preview results include the proposal ID, title, visibility, running durations and estimated write units. With no target, the desired number of videos defaults to ten. A failed constraint makes the preview ineligible for approval. Proposals expire after 24 hours.
 
 Open your own terminal and run the following command with the same database file and the returned ID. Read the preview, then type the proposal ID at the prompt if you approve.
 
@@ -20,8 +26,41 @@ python -m youtube_mcp.approval --db PATH_TO_DATABASE PROPOSAL_ID
 
 Return to the MCP client and call `create_playlist` with only the `proposal_id`. It should return the resulting playlist URL, per-item outcomes and analysis. Repeating the call returns the recorded result. If it returns `writing` or `reconcile`, check the account for partial results before taking further action. Keep the proposal database in a directory accessible only to the local user.
 
+The [Stage 3b rehearsal record](../testing/ansh-stage3b.md) shows how to repeat the flow in MCP Inspector.
+
+## Google credentials and read-only check
+
+In the team Google Cloud project, enable YouTube Data API v3 and configure the Google Auth Platform consent screen. For an External app in Testing, add your Google account under Audience → Test users. Add `openid` and `https://www.googleapis.com/auth/youtube.readonly` under Data Access. Create a Desktop app client and save its downloaded JSON outside the repo.
+
+From the repository's PowerShell window, set the path to your local file. Sign in with the test account when the browser opens.
+
+```powershell
+$env:YOUTUBE_MCP_OAUTH_CLIENT_FILE = (Read-Host 'Paste the Desktop OAuth JSON path').Trim('"')
+.\.venv\Scripts\youtube-mcp.exe login
+.\.venv\Scripts\youtube-mcp.exe status
+.\.venv\Scripts\youtube-mcp.exe live-check
+```
+
+The live check refreshes the stored grant and verifies the saved channel with at most two YouTube Data API read attempts. It reports a redacted result. Use the installed `youtube-mcp` executable as the stdio command, with arguments `run --skills-dir ABSOLUTE_PATH_TO_SKILLS` and the same OAuth client file variable in the MCP client environment.
+
+## Google write consent
+
+For a server launched with `youtube-mcp run`, the approval command uses `state.sqlite` in the per-user `high16-youtube-mcp` application data directory. To print the database path locally, run:
+
+```text
+python -c "from platformdirs import user_data_path; print(user_data_path('high16-youtube-mcp', appauthor=False) / 'state.sqlite')"
+```
+
+After signing in with `youtube-mcp login` and approving a preview, grant write access from your terminal when the server asks for it:
+
+```text
+youtube-mcp authorize-write PROPOSAL_ID
+```
+
+Use the Google account and YouTube channel from the preview. The command opens a fresh Google consent screen and verifies both identities. Return to the MCP client and call `create_playlist` to create the approved playlist. Every new proposal still needs its own local approval. `youtube-mcp logout` clears the stored grant and account data.
+
 ## Developer integration
 
 Construct `PlaylistService` with the provider, quota manager and proposal database and pass it to `build_server`. Feature owners can supply additional `Tool` declarations whose handlers accept a validated Pydantic argument object and return a JSON-compatible dictionary. Handlers should report failures as `ToolError`. Reserve stdout for stdio. Supply a per-tool quota counter when wiring the real provider. Only the playlist creation tool is registered with a write annotation.
 
-The standalone fixture exposes `propose_playlist`, `create_playlist`, `auth_status`, `quota_status`, `youtube://quota` and `youtube://skills`. Live OAuth, live quota accounting, and the other feature handlers enter through the team integration.
+The standalone playlist fixture exposes `propose_playlist`, `create_playlist`, `auth_status`, `quota_status`, `youtube://quota` and `youtube://skills`. The installed `youtube-mcp run` command registers all nine tools, including similarity, metadata, recommendations and engagement. Demonstrate derived metrics using fixtures while the team's YouTube policy decision is open.

@@ -1,4 +1,4 @@
-# ADR 0002: Engagement Date Provenance and User Profile Analytics (TBD-3)
+# ADR 0003 · Engagement date provenance and user profile analytics (TBD-3)
 
 **Status:** Accepted  
 **Owner:** Utkarsh Rastogi  

@@ -1,9 +1,12 @@
 from collections import Counter
+from contextlib import nullcontext
 from time import time
 from uuid import uuid4
 
 from .playlist_selection import select_videos
 from .proposal_store import ProposalStore, StoredProposal
+from .provider import YouTubeDataProvider
+from .quota import READ_ATTEMPTS, QuotaLedger
 from .schemas import (
     MAX_CANDIDATES,
     PlaylistConstraints,
@@ -50,9 +53,9 @@ class PlaylistService:
 
     def propose(self, request: PlaylistConstraints) -> dict:
         cap = request.count or (20 if request.target_seconds else 10)
-        self.quota.check(QuotaEstimate(searches=1, reads=1, inserts=1 + cap))
-        account = self.provider.account()
-        with self.quota.reserve(QuotaEstimate(searches=1, reads=1)):
+        estimate = QuotaEstimate(searches=READ_ATTEMPTS, reads=READ_ATTEMPTS, inserts=1 + cap)
+        with self.quota.reserve(estimate):
+            account = self.provider.account()
             found = self.provider.search_videos(request.topic, MAX_CANDIDATES)
             ids = list(dict.fromkeys([*request.seed_video_ids, *found]))[:MAX_CANDIDATES]
             by_id = {video.id: video for video in self.provider.videos(ids)} if ids else {}
@@ -87,14 +90,33 @@ class PlaylistService:
         if not account.channel_id or not proposal.channel_id:
             raise ToolError("NO_YOUTUBE_CHANNEL", "This account has no YouTube channel.", "Create a channel first.")
         if not account.can_write:
-            raise ToolError("REAUTH_REQUIRED", "Playlist write access is required.", "Grant write access for this account.")
-        with self.quota.reserve(QuotaEstimate(inserts=1 + len(proposal.videos))):
-            if self.store.claim(saved):
-                self._write(proposal)
+            raise ToolError(
+                "REAUTH_REQUIRED", "Playlist write access is required.",
+                f"Run youtube-mcp authorize-write {proposal_id} in your local terminal.",
+            )
+        session = (
+            self.provider.bind_write_account(account) if isinstance(self.provider, YouTubeDataProvider) else nullcontext()
+        )
+        with session:
+            self._claim_and_write(saved)
         result = self.store.get(proposal_id)
         if result.state == "pending":
             raise ToolError("APPROVAL_UNAVAILABLE", "The proposal could not be claimed.", "Review a new preview.")
         return self._result(result)
+
+    def _claim_and_write(self, saved: StoredProposal) -> None:
+        proposal = saved.proposal
+        estimate = QuotaEstimate(inserts=1 + len(proposal.videos))
+        if isinstance(self.quota, QuotaLedger):
+            if self.store.path.resolve() != self.quota.storage.path.resolve():
+                raise RuntimeError("Playlist proposals and quota must share the same SQLite database.")
+            with self.quota.reserve_if(estimate, lambda db: self.store.claim_in_transaction(db, saved)) as claimed:
+                if claimed:
+                    self._write(proposal)
+        else:
+            with self.quota.reserve(estimate):
+                if self.store.claim(saved):
+                    self._write(proposal)
 
     def _write(self, proposal: PlaylistProposal) -> None:
         remote_id = None

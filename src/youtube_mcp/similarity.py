@@ -6,13 +6,16 @@ import math
 import re
 from collections import Counter
 from collections.abc import Callable
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Annotated
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import ParseResult, parse_qs, urlparse
 
 from pydantic import Field, StringConstraints
 
+from .provider import MAX_UPLOAD_READS
+from .quota import READ_ATTEMPTS
 from .schemas import (
     MAX_CANDIDATES,
     Channel,
@@ -88,14 +91,21 @@ class ChannelProfile:
     low_confidence: bool
 
 
+def _parse_url(value: str) -> ParseResult | None:
+    try:
+        return urlparse(value)
+    except ValueError:
+        return None
+
+
 def normalize_video_id(value: str) -> str:
     """Validate and normalize a YouTube video ID or watch/short/shorts/embed URL."""
     raw = value.strip()
     if _VIDEO_ID_RE.fullmatch(raw):
         return raw
 
-    parsed = urlparse(raw)
-    if parsed.scheme in {"http", "https"} and parsed.netloc:
+    parsed = _parse_url(raw)
+    if parsed and parsed.scheme in {"http", "https"} and parsed.netloc:
         host = parsed.netloc.lower()
         parts = [part for part in parsed.path.split("/") if part]
         candidate: str | None = None
@@ -104,7 +114,7 @@ def normalize_video_id(value: str) -> str:
         elif host in _YOUTUBE_HOSTS:
             if parsed.path == "/watch":
                 candidate = parse_qs(parsed.query).get("v", [None])[0]
-            elif len(parts) >= 2 and parts[0] in {"shorts", "embed", "live", "v"}:
+            elif len(parts) == 2 and parts[0] in {"shorts", "embed", "live", "v"}:
                 candidate = parts[1]
         if candidate and _VIDEO_ID_RE.fullmatch(candidate):
             return candidate
@@ -122,8 +132,8 @@ def normalize_channel_reference(value: str) -> str:
     if _CHANNEL_ID_RE.fullmatch(raw) or _HANDLE_RE.fullmatch(raw):
         return raw
 
-    parsed = urlparse(raw)
-    if parsed.scheme in {"http", "https"} and parsed.netloc.lower() in _YOUTUBE_HOSTS:
+    parsed = _parse_url(raw)
+    if parsed and parsed.scheme in {"http", "https"} and parsed.netloc.lower() in _YOUTUBE_HOSTS:
         parts = [part for part in parsed.path.split("/") if part]
         if len(parts) == 2 and parts[0] == "channel" and _CHANNEL_ID_RE.fullmatch(parts[1]):
             return parts[1]
@@ -438,9 +448,8 @@ class SimilarityService:
         self.provider = provider
         self.quota = quota
 
-    def _check_quota(self, estimate: QuotaEstimate) -> None:
-        if self.quota is not None:
-            self.quota.check(estimate)
+    def _reserve(self, estimate: QuotaEstimate):
+        return self.quota.reserve(estimate) if self.quota is not None else nullcontext()
 
     def _fetch_available_video(self, video_id: str) -> Video:
         found = self.provider.videos([video_id])
@@ -458,8 +467,8 @@ class SimilarityService:
     def get_video_details(self, args: GetVideoDetailsArgs) -> dict:
         """Fetch normalized metadata for a single video (FR-1.1, FR-1.2, FR-1.6, NFR-9)."""
         video_id = normalize_video_id(args.video)
-        self._check_quota(QuotaEstimate(reads=1))
-        video = self._fetch_available_video(video_id)
+        with self._reserve(QuotaEstimate(reads=READ_ATTEMPTS)):
+            video = self._fetch_available_video(video_id)
         return {
             "video_id": video.id,
             "channel_id": video.channel_id,
@@ -480,7 +489,11 @@ class SimilarityService:
     def find_similar_videos(self, args: SimilarVideosArgs) -> dict:
         """Find and rank similar videos from keyword searches and source channel uploads (FR-1)."""
         video_id = normalize_video_id(args.video)
-        self._check_quota(QuotaEstimate(searches=1, reads=3))
+        estimate = QuotaEstimate(searches=READ_ATTEMPTS, reads=3 * READ_ATTEMPTS + MAX_UPLOAD_READS)
+        with self._reserve(estimate):
+            return self._similar_videos(args, video_id)
+
+    def _similar_videos(self, args: SimilarVideosArgs, video_id: str) -> dict:
         source = self._fetch_available_video(video_id)
 
         query = _build_video_query(source)
@@ -524,7 +537,12 @@ class SimilarityService:
     def find_similar_channels(self, args: SimilarChannelsArgs) -> dict:
         """Find and rank similar channels from topic search and similar-video channels (FR-2)."""
         ref = normalize_channel_reference(args.channel)
-        self._check_quota(QuotaEstimate(searches=2, reads=4))
+        channel_reads = READ_ATTEMPTS + MAX_UPLOAD_READS
+        reads = (1 + MAX_CANDIDATES) * channel_reads + READ_ATTEMPTS
+        with self._reserve(QuotaEstimate(searches=2 * READ_ATTEMPTS, reads=reads)):
+            return self._similar_channels(args, ref)
+
+    def _similar_channels(self, args: SimilarChannelsArgs, ref: str) -> dict:
 
         source_channel = self.provider.channel(ref)
         if source_channel is None:

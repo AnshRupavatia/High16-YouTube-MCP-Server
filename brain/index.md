@@ -6,6 +6,8 @@ Entry point to the team's second brain.
   - [[similarity-techniques]]
   - [[channel-features]]
   - [[skills-and-second-brain-workflow]]
+  - [[mcp-tool-contract-research]]
+  - [[playlist-approval-research]]
 - projects/ : active deadlines
 - areas/ : ongoing responsibilities
 - resources/ : reference material
@@ -15,4 +17,6 @@ Entry point to the team's second brain.
   - [[user-profile-model]]
   - [[engagement-date-provenance]]
   - [[fixture-and-ci-strategy]]
+  - [[oauth-testing-mode]]
+  - [[youtube-quota-and-cache]]
 - archive/ : inactive

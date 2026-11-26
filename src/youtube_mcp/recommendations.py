@@ -6,11 +6,14 @@ import math
 import re
 from collections import Counter
 from collections.abc import Callable
+from contextlib import nullcontext
 from statistics import median
 from typing import Annotated
 
 from pydantic import Field
 
+from .provider import LIBRARY_READS, MAX_UPLOAD_READS
+from .quota import READ_ATTEMPTS
 from .schemas import (
     MAX_CANDIDATES,
     Language,
@@ -143,6 +146,8 @@ def default_profile_scorer(video: Video, profile: dict, topic: str | None = None
 class RecommendationService:
     """Service for FR-3 personalized video recommendations."""
 
+    SUBSCRIPTION_SAMPLE_LIMIT = 3
+
     def __init__(
         self,
         provider: YouTubeProvider,
@@ -154,6 +159,14 @@ class RecommendationService:
         self.scorer = scorer
 
     def recommend(self, args: RecommendArgs) -> dict:
+        estimate = QuotaEstimate(
+            searches=READ_ATTEMPTS,
+            reads=LIBRARY_READS + READ_ATTEMPTS + self.SUBSCRIPTION_SAMPLE_LIMIT * MAX_UPLOAD_READS,
+        )
+        with self.quota.reserve(estimate) if self.quota is not None else nullcontext():
+            return self._recommend(args)
+
+    def _recommend(self, args: RecommendArgs) -> dict:
         account = self.provider.account()
         if not account.id:
             raise ToolError(
@@ -161,9 +174,6 @@ class RecommendationService:
                 "YouTube authorization is required before reading your library.",
                 "Run `youtube-mcp login` to authorize read-only access.",
             )
-
-        if self.quota is not None:
-            self.quota.check(QuotaEstimate(searches=1, reads=5))
 
         library = self.provider.library()
         profile = build_user_profile(library)
@@ -201,7 +211,7 @@ class RecommendationService:
                 fetched[video.id] = video
 
         if not profile["sparse_profile"]:
-            for sub in library.subscriptions[:3]:
+            for sub in library.subscriptions[:self.SUBSCRIPTION_SAMPLE_LIMIT]:
                 for video in self.provider.uploads(sub.channel, limit=5):
                     fetched.setdefault(video.id, video)
 
@@ -213,7 +223,7 @@ class RecommendationService:
                 continue
             if args.max_seconds is not None and video.duration_seconds > args.max_seconds:
                 continue
-            if args.language is not None and video.language != args.language:
+            if args.language is not None and (video.language or "").lower() != args.language.lower():
                 continue
             score, reasons = self.scorer(video, profile, args.topic)
             eligible.append((score, video, reasons))

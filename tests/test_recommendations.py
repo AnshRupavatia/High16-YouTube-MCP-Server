@@ -53,7 +53,7 @@ def test_recommend_blocks_when_quota_insufficient():
     with pytest.raises(ToolError) as exc:
         service.recommend(RecommendArgs())
     assert exc.value.code == "QUOTA_EXCEEDED"
-    assert provider.calls == ["account"]
+    assert provider.calls == []
 
 
 def test_recommend_boundaries_custom_scorer_and_truncation():
