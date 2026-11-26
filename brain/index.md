@@ -3,7 +3,16 @@ Entry point to the team's second brain.
 
 - [[log]]
 - inbox/ : unsorted notes
+  - [[similarity-techniques]]
+  - [[channel-features]]
+  - [[skills-and-second-brain-workflow]]
 - projects/ : active deadlines
 - areas/ : ongoing responsibilities
 - resources/ : reference material
+  - [[second-brain-method]]
+  - [[mcp-tool-contracts]]
+  - [[playlist-confirmation-and-constraints]]
+  - [[user-profile-model]]
+  - [[engagement-date-provenance]]
+  - [[fixture-and-ci-strategy]]
 - archive/ : inactive

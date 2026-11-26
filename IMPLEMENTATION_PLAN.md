@@ -5,7 +5,7 @@
 **Team:** High 16  
 **Working dates:** Tuesday 24 November to Saturday 28 November 2026 (IST)  
 **Target:** integrate by Thursday 26 November, 21:00 IST. Freeze features Friday 27 November, 20:00 IST. Rehearse Saturday morning and have the reviewed release and submission materials ready by 15:00 IST, or earlier if the official cutoff requires it.  
-**Source of truth:** `TEAM_High_16_SRS.docx` v1.0, `Project_1_YouTube_MCP (1).pdf`, and `SDLC_and_Workflow.pdf`. The SRS has detailed FR-1 through FR-8, SK-1 through SK-8, NFR-1 through NFR-22, IR-1 through IR-4, BR-1 through BR-7, SB-1 through SB-7, SE-1 through SE-7, and TQ-1 through TQ-9. Use its exact IDs in issues, tests, and PRs.
+**Source of truth:** [Team High 16 SRS](docs/TEAM_High_16_SRS.docx) v1.0 and the course's project statement and SDLC workflow PDFs. Use the exact SRS IDs in issues, tests, and PRs.
 
 ## Delivery approach
 

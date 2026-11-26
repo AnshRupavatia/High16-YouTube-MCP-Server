@@ -1,9 +1,27 @@
 name: CI
-on: [pull_request]
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
 jobs:
   checks:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - name: Placeholder build and test
-        run: echo "Add build, lint, tests, secret scan, SKILL.md and brain checks here"
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: uv sync --extra test
+      - name: Lint
+        run: uv run ruff check src tests scripts
+      - name: Run fixture tests with coverage
+        run: uv run pytest --cov=youtube_mcp --cov-report=term-missing
+      - name: Validate skills, brain links, and secrets
+        run: uv run python scripts/validate_repo.py
