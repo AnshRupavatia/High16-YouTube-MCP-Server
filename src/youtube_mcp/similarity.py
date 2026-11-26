@@ -543,7 +543,6 @@ class SimilarityService:
             return self._similar_channels(args, ref)
 
     def _similar_channels(self, args: SimilarChannelsArgs, ref: str) -> dict:
-
         source_channel = self.provider.channel(ref)
         if source_channel is None:
             raise ToolError(
@@ -556,16 +555,16 @@ class SimilarityService:
         source_profile = build_channel_profile(source_channel, source_uploads)
         topic_query = _build_channel_query(source_profile)
 
-        candidate_ids: list[str] = list(self.provider.search_channels(topic_query, limit=MAX_CANDIDATES))
+        topic_ids = self.provider.search_channels(topic_query, limit=MAX_CANDIDATES)
         video_ids = self.provider.search_videos(topic_query, limit=20)
-        if video_ids:
-            for video in self.provider.videos(list(dict.fromkeys(video_ids))[:20]):
-                candidate_ids.append(video.channel_id)
+        videos = self.provider.videos(list(dict.fromkeys(video_ids))[:20]) if video_ids else []
+        video_channel_ids = [video.channel_id for video in videos if video.available and not video.private]
+        # Keep video-derived channels in the bounded candidate pool even when topic search fills its page.
+        unique_ids = dict.fromkeys([*video_channel_ids, *topic_ids])
+        candidate_ids = [cid for cid in unique_ids if cid != source_channel.id][:MAX_CANDIDATES]
 
         candidate_profiles: list[ChannelProfile] = []
-        for cid in list(dict.fromkeys(candidate_ids))[:MAX_CANDIDATES]:
-            if cid == source_channel.id:
-                continue
+        for cid in candidate_ids:
             cand = self.provider.channel(cid)
             if cand is None or cand.id == source_channel.id:
                 continue

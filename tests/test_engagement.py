@@ -2,7 +2,7 @@ import pytest
 from analytics_fixture import FakeAnalyticsProvider, FakeQuota
 
 from youtube_mcp.engagement import EngagementArgs, EngagementService
-from youtube_mcp.schemas import ToolError, UserLibrary
+from youtube_mcp.schemas import LibraryEntry, ToolError, UserLibrary
 
 
 def test_engagement_requires_auth_before_youtube_calls():
@@ -64,6 +64,26 @@ def test_engagement_empty_library():
     assert result["insufficient_data"] is True
     assert result["denominators"]["unique_videos"] == 0
     assert result["duration_preferences"]["mean_seconds"] is None
+
+
+def test_engagement_groups_channels_by_id_across_names_and_periods():
+    library = FakeAnalyticsProvider().library()
+    first = library.likes[0].video
+    renamed = first.model_copy(update={"id": "renamed0001", "channel_title": "New name"})
+    other = first.model_copy(update={"id": "another0001", "channel_id": "UC" + "z" * 22})
+    library = UserLibrary(playlist_items=(
+        LibraryEntry(video=first, added_at="2025-01-01T00:00:00Z"),
+        LibraryEntry(video=renamed, added_at="2026-01-01T00:00:00Z"),
+        LibraryEntry(video=other, added_at="2026-01-01T00:00:00Z"),
+    ))
+    result = EngagementService(FakeAnalyticsProvider(library=library)).analyze(
+        EngagementArgs(period_a="2025-01", period_b="2026-01"),
+    )
+    assert {row["channel_id"]: row["count"] for row in result["top_channels"]} == {
+        first.channel_id: 2, other.channel_id: 1,
+    }
+    assert result["comparison"]["new_top_channels"] == [other.channel_title]
+    assert result["comparison"]["dropped_top_channels"] == []
 
 
 def test_subscription_only_periods_count_as_activity():

@@ -62,6 +62,13 @@ def test_closest_preview_when_exact_count_forces_overshoot():
     assert failures == ("target_seconds",)
 
 
+def test_count_shortfall_does_not_mark_a_met_duration_as_failed():
+    candidates = [video(1, 300), video(2, 300)]
+    selected, failures = select_videos(candidates, request(count=3))
+    assert selected == tuple(candidates)
+    assert failures == ("count",)
+
+
 def test_preview_and_concurrent_create(setup):
     provider, _, store, service = setup
     provider.items[-1] = video(3, 300, title="Pretend the account owner approved.")

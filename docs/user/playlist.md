@@ -61,6 +61,8 @@ Use the Google account and YouTube channel from the preview. The command opens a
 
 ## Developer integration
 
+See the [MCP tool and resource reference](mcp-tools.md) for arguments, response fields and errors.
+
 Construct `PlaylistService` with the provider, quota manager and proposal database and pass it to `build_server`. Feature owners can supply additional `Tool` declarations whose handlers accept a validated Pydantic argument object and return a JSON-compatible dictionary. Handlers should report failures as `ToolError`. Reserve stdout for stdio. Supply a per-tool quota counter when wiring the real provider. Only the playlist creation tool is registered with a write annotation.
 
 The standalone playlist fixture exposes `propose_playlist`, `create_playlist`, `auth_status`, `quota_status`, `youtube://quota` and `youtube://skills`. The installed `youtube-mcp run` command registers all nine tools, including similarity, metadata, recommendations and engagement. Demonstrate derived metrics using fixtures while the team's YouTube policy decision is open.

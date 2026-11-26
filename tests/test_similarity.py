@@ -206,6 +206,23 @@ def test_shared_scorer_integrates_with_recommendation_service():
     assert rec["recommendations"][0]["score"] > 0
 
 
+def test_similar_video_channels_survive_a_full_channel_search():
+    from fixture_provider import FixtureYouTubeProvider
+
+    extra = [CH_OTHER.model_copy(update={"id": f"UC{i:022d}"}) for i in range(49)]
+    provider = FixtureYouTubeProvider(
+        videos=(SRC_VIDEO, SEARCH_SIMILAR),
+        channels=(CH_SOURCE, *extra, CH_PEER),
+    )
+    result = SimilarityService(provider).find_similar_channels(
+        SimilarChannelsArgs(channel=CH_SOURCE.id, max_results=50),
+    )
+    channel_ids = {channel["channel_id"] for channel in result["results"]}
+    assert len(channel_ids) == 50
+    assert CH_PEER.id in channel_ids
+    assert CH_SOURCE.id not in channel_ids
+
+
 def test_scoring_500_candidates_meets_nfr5_latency_budget():
     candidates = [
         Video(

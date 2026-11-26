@@ -58,6 +58,10 @@ def select_videos(
         if request.count is None or size == request.count
     ]
     if not choices:
-        return videos[:cap], ("count", "target_seconds") if request.count else ("target_seconds",)
+        preview = videos[:cap]
+        failed = ["count"] if request.count is not None else []
+        if 10 * abs(sum(video.duration_seconds for video in preview) - target) > target:
+            failed.append("target_seconds")
+        return preview, tuple(failed)
     difference, _, _, selected = min(choices)
     return selected, () if 10 * difference <= target else ("target_seconds",)
