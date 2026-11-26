@@ -10,6 +10,8 @@ python -m ruff check src tests
 
 For an offline demo, configure a stdio MCP client with the Python environment executable as its command and two arguments. Pass the absolute path to `tests/playlist_fixture.py` first, then an absolute path to a new SQLite file in a private directory. The fixture has no network access and creates only simulated playlists.
 
+For all nine tools and a seed-video demo, use `tests/team_fixture.py` with the same command and arguments. Start with `get_video_details` on the synthetic video ID `vidsrc00001`.
+
 Call `propose_playlist` with `{"topic":"science","target_seconds":600,"max_seconds":325,"language":"en"}`. The result contains a proposal ID, title, visibility, running durations and estimated write units. With no target, the desired number of videos defaults to ten. A failed constraint makes the preview ineligible for approval. Proposals expire after 24 hours.
 
 Open your own terminal and run the following command with the same database file and the returned ID. Read the preview, then type the proposal ID at the prompt if you approve.
@@ -33,7 +35,7 @@ $env:YOUTUBE_MCP_OAUTH_CLIENT_FILE = (Read-Host 'Paste the Desktop OAuth JSON pa
 .\.venv\Scripts\youtube-mcp.exe live-check
 ```
 
-The live check refreshes the stored grant and verifies the saved channel with at most two YouTube Data API read attempts. It reports a redacted result. Use `youtube-mcp run` as the stdio command, with the same environment variable set where the MCP client starts the server.
+The live check refreshes the stored grant and verifies the saved channel with at most two YouTube Data API read attempts. It reports a redacted result. Use the installed `youtube-mcp` executable as the stdio command, with arguments `run --skills-dir ABSOLUTE_PATH_TO_SKILLS` and the same OAuth client file variable in the MCP client environment.
 
 ## Google write consent
 
@@ -55,4 +57,4 @@ Use the Google account and YouTube channel from the preview. The command opens a
 
 Construct `PlaylistService` with the provider, quota manager and proposal database and pass it to `build_server`. Feature owners can supply additional `Tool` declarations whose handlers accept a validated Pydantic argument object and return a JSON-compatible dictionary. Handlers should report failures as `ToolError`. Reserve stdout for stdio. Supply a per-tool quota counter when wiring the real provider. Only the playlist creation tool is registered with a write annotation.
 
-The standalone fixture exposes `propose_playlist`, `create_playlist`, `auth_status`, `quota_status`, `youtube://quota` and `youtube://skills`. Live OAuth, live quota accounting, and the other feature handlers enter through the team integration.
+The standalone playlist fixture exposes `propose_playlist`, `create_playlist`, `auth_status`, `quota_status`, `youtube://quota` and `youtube://skills`. The installed `youtube-mcp run` command registers all nine tools, including similarity, metadata, recommendations and engagement. Demonstrate derived metrics using fixtures while the team's YouTube policy decision is open.

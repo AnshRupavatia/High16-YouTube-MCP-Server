@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 import json
+import logging
 import os
 import re
 import sqlite3
@@ -14,12 +15,21 @@ from platformdirs import user_data_path
 
 from .approval import verify_write_approval
 from .auth import AuthService, DesktopClient, GoogleOAuth, KeyringStore
+from .engagement import EngagementArgs, EngagementService
 from .playlists import PlaylistService
 from .proposal_store import ProposalStore
 from .provider import YouTubeDataProvider
 from .quota import READ_ATTEMPTS, QuotaLedger
+from .recommendations import RecommendArgs, RecommendationService
 from .schemas import ToolError
-from .server import build_server, run_stdio
+from .server import Tool, build_server, run_stdio
+from .similarity import (
+    GetVideoDetailsArgs,
+    SimilarChannelsArgs,
+    SimilarityService,
+    SimilarVideosArgs,
+    make_recommendation_scorer,
+)
 from .storage import ApiCache, Storage
 
 
@@ -45,6 +55,19 @@ def _auth_lock(path: Path):
     with closing(sqlite3.connect(path)) as db, db:
         db.execute("BEGIN EXCLUSIVE")
         yield
+
+
+def read_tools(provider, quota) -> list[Tool]:
+    similarity = SimilarityService(provider, quota)
+    recommendations = RecommendationService(provider, quota, scorer=make_recommendation_scorer())
+    engagement = EngagementService(provider, quota)
+    return [
+        Tool("get_video_details", "Read video metadata.", GetVideoDetailsArgs, similarity.get_video_details),
+        Tool("find_similar_videos", "Rank related videos.", SimilarVideosArgs, similarity.find_similar_videos),
+        Tool("find_similar_channels", "Rank related channels.", SimilarChannelsArgs, similarity.find_similar_channels),
+        Tool("recommend_videos", "Recommend from your library.", RecommendArgs, recommendations.recommend),
+        Tool("analyze_engagement", "Analyze your YouTube library.", EngagementArgs, engagement.analyze),
+    ]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -109,8 +132,12 @@ def main(argv: list[str] | None = None) -> int:
                         "max_youtube_attempts": READ_ATTEMPTS,
                     }
                 else:
+                    logging.basicConfig(level=logging.WARNING)
+                    logging.getLogger("youtube_mcp.server").setLevel(logging.INFO)
                     server = build_server(
-                        PlaylistService(provider, quota, proposals), args.skills_dir, auth_status=auth.status,
+                        PlaylistService(provider, quota, proposals), args.skills_dir,
+                        features=read_tools(provider, quota), auth_status=auth.status,
+                        call_quota_units=quota.attempt_units,
                     )
                     asyncio.run(run_stdio(server))
                     return 0

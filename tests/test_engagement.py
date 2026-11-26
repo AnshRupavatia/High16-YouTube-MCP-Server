@@ -66,6 +66,29 @@ def test_engagement_empty_library():
     assert result["duration_preferences"]["mean_seconds"] is None
 
 
+def test_subscription_only_periods_count_as_activity():
+    library = FakeAnalyticsProvider().library()
+    subscriptions_only = UserLibrary(subscriptions=library.subscriptions)
+    service = EngagementService(FakeAnalyticsProvider(library=subscriptions_only), FakeQuota())
+    result = service.analyze(EngagementArgs(period_a="2025-01", period_b="2026-01"))
+    assert result["insufficient_data"] is False
+    assert result["comparison"]["period_a"]["subscription_count"] == 1
+    assert result["comparison"]["period_b"]["subscription_count"] == 1
+    assert result["comparison"]["mean_duration_delta_seconds"] is None
+
+
+def test_missing_playlist_add_date_is_not_counted_as_an_addition():
+    library = FakeAnalyticsProvider().library()
+    entry = library.playlist_items[0]
+    if not entry.video.published_at:
+        entry = entry.model_copy(update={"video": entry.video.model_copy(
+            update={"published_at": "2026-01-01T00:00:00Z"},
+        )})
+    entry = entry.model_copy(update={"added_at": None})
+    service = EngagementService(FakeAnalyticsProvider(library=UserLibrary(playlist_items=(entry,))), FakeQuota())
+    assert service.analyze(EngagementArgs())["trends"]["playlist_items"] == {}
+
+
 def test_engagement_monthly_trends_and_invalid_periods():
     from pydantic import ValidationError
 

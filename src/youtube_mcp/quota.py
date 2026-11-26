@@ -82,6 +82,11 @@ class QuotaLedger:
         self.clock = clock
         self.pacific = ZoneInfo("America/Los_Angeles")
         self._active: ContextVar[str | None] = ContextVar("quota_reservation", default=None)
+        self._attempt_units: ContextVar[int] = ContextVar("quota_attempt_units", default=0)
+
+    def attempt_units(self) -> int:
+        """Return attempted course units in the current request context."""
+        return self._attempt_units.get()
 
     def _now(self) -> datetime:
         return datetime.fromtimestamp(self.clock(), self.pacific)
@@ -166,6 +171,7 @@ class QuotaLedger:
                     (*remaining.values(), reservation),
                 )
             db.execute("INSERT INTO quota_attempts VALUES (?, ?, ?, ?, ?)", (day, method, *cost.values()))
+        self._attempt_units.set(self._attempt_units.get() + cost.course_units)
 
     def status(self) -> dict:
         with self.storage.transaction() as db:

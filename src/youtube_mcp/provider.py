@@ -40,6 +40,8 @@ CHANNEL_PARTS = "snippet,contentDetails,brandingSettings"
 MAX_VIDEO_IDS = 500
 LIBRARY_PAGES = 2
 LIBRARY_PLAYLISTS = 5
+LIBRARY_READS = (2 * LIBRARY_PAGES + 1 + 2 * LIBRARY_PLAYLISTS * LIBRARY_PAGES) * READ_ATTEMPTS
+MAX_UPLOAD_READS = 3 * READ_ATTEMPTS
 TRANSIENT_STATUS = {500, 502, 503, 504}
 SEARCH_RESULTS = TypeAdapter(list[str])
 VIDEO_RESULTS = TypeAdapter(list[Video])
@@ -362,9 +364,8 @@ class YouTubeDataProvider:
     def library(self) -> UserLibrary:
         session = self._session()
         # Likes, subscriptions, one owned-playlist page, and item/detail pages per playlist.
-        requests = 2 * LIBRARY_PAGES + 1 + 2 * LIBRARY_PLAYLISTS * LIBRARY_PAGES
         return self._cached(
-            session, "library", ("library",), LIBRARY_RESULT, QuotaEstimate(reads=requests * READ_ATTEMPTS),
+            session, "library", ("library",), LIBRARY_RESULT, QuotaEstimate(reads=LIBRARY_READS),
             lambda: self._library(session),
         )
 

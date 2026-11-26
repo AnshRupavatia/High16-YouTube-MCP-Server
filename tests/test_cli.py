@@ -129,6 +129,13 @@ def test_run_cli_serves_redacted_status_over_stdio(tmp_path):
     async def exercise():
         async with stdio_client(params) as (read, write), ClientSession(read, write) as session:
             await session.initialize()
+            tools = {tool.name: tool for tool in (await session.list_tools()).tools}
+            assert set(tools) == {
+                "auth_status", "quota_status", "get_video_details", "find_similar_videos",
+                "find_similar_channels", "recommend_videos", "analyze_engagement",
+                "propose_playlist", "create_playlist",
+            }
+            assert {name for name, tool in tools.items() if not tool.annotations.readOnlyHint} == {"create_playlist"}
             status = await session.call_tool("auth_status", {})
             assert not status.isError
             assert status.structuredContent["data"]["stored_credentials"] is False

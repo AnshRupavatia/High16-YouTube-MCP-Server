@@ -70,6 +70,7 @@ def build_server(
     @server.call_tool(validate_input=False)
     async def call_tool(name: str, arguments: dict) -> types.CallToolResult:
         started = perf_counter()
+        units_before = call_quota_units()
         status = "OK"
         try:
             tool = by_name.get(name)
@@ -102,10 +103,12 @@ def build_server(
             status = "INTERNAL_ERROR"
             error = ToolError(status, "The tool could not finish.", "Check the local server status.")
             result = {"summary": str(error), "error": error.as_dict()}
+        units_after = call_quota_units()
         LOG.info(
             "tool=%s status=%s elapsed_ms=%.1f quota_units=%s",
             name if name in by_name else "unknown", status,
-            (perf_counter() - started) * 1000, call_quota_units(),
+            (perf_counter() - started) * 1000,
+            None if units_before is None or units_after is None else units_after - units_before,
         )
         return types.CallToolResult(
             content=[types.TextContent(type="text", text=json.dumps(result, ensure_ascii=True))],

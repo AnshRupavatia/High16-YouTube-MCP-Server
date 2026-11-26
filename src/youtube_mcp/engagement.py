@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from collections import Counter
+from contextlib import nullcontext
 from statistics import mean, median
 from typing import Annotated, Literal
 
 from pydantic import StringConstraints, model_validator
 
+from .provider import LIBRARY_READS, MAX_UPLOAD_READS
 from .schemas import (
     LibraryEntry,
     Model,
@@ -63,7 +65,7 @@ def _entry_date(entry: LibraryEntry, is_like: bool) -> tuple[str | None, str]:
         return entry.added_at, "playlist_added_at"
     if is_like and entry.video.published_at:
         return entry.video.published_at, "video_publish_date_proxy"
-    return entry.video.published_at, "video_publish_date"
+    return None, "unavailable"
 
 
 def _ranked_shares(counts: Counter[str], denominator: int, limit: int = 10) -> list[dict]:
@@ -106,6 +108,7 @@ def _summarize_period(
     videos: dict[str, Video] = {}
     channel_counts: Counter[str] = Counter()
     category_counts: Counter[str] = Counter()
+    subscription_count = 0
 
     for entry in library.likes:
         ts, _ = _entry_date(entry, is_like=True)
@@ -120,6 +123,7 @@ def _summarize_period(
     for sub in library.subscriptions:
         if _to_period(sub.subscribed_at, granularity) == period:
             channel_counts[sub.channel.title] += 1
+            subscription_count += 1
 
     unique_videos = list(videos.values())
     for video in unique_videos:
@@ -130,6 +134,7 @@ def _summarize_period(
     return {
         "period": period,
         "video_count": len(unique_videos),
+        "subscription_count": subscription_count,
         "top_channels": _ranked_shares(channel_counts, sum(channel_counts.values())),
         "top_categories": _ranked_shares(category_counts, sum(category_counts.values())),
         "duration": _duration_stats(unique_videos),
@@ -158,6 +163,11 @@ class EngagementService:
         self.quota = quota
 
     def analyze(self, args: EngagementArgs) -> dict:
+        estimate = QuotaEstimate(reads=LIBRARY_READS + self.SUBSCRIPTION_CHANNEL_SAMPLE_LIMIT * MAX_UPLOAD_READS)
+        with self.quota.reserve(estimate) if self.quota is not None else nullcontext():
+            return self._analyze(args)
+
+    def _analyze(self, args: EngagementArgs) -> dict:
         account = self.provider.account()
         if not account.id:
             raise ToolError(
@@ -165,9 +175,6 @@ class EngagementService:
                 "YouTube authorization is required before reading your library.",
                 "Run `youtube-mcp login` to authorize read-only access.",
             )
-
-        if self.quota is not None:
-            self.quota.check(QuotaEstimate(reads=4 + self.SUBSCRIPTION_CHANNEL_SAMPLE_LIMIT))
 
         library = self.provider.library()
         liked_videos = _dedupe_videos(library.likes)
@@ -238,12 +245,14 @@ class EngagementService:
                     round(mean_b - mean_a, 2) if mean_a is not None and mean_b is not None else None
                 ),
             }
-            if sum_a["video_count"] == 0 and sum_b["video_count"] == 0:
+            a_has_activity = bool(sum_a["video_count"] or sum_a["subscription_count"])
+            b_has_activity = bool(sum_b["video_count"] or sum_b["subscription_count"])
+            if not a_has_activity and not b_has_activity:
                 insufficient_data = True
                 message = "No library activity found in either requested period."
-            elif sum_a["video_count"] == 0 or sum_b["video_count"] == 0:
-                empty_p = args.period_a if sum_a["video_count"] == 0 else args.period_b
-                message = f"No video activity found in period {empty_p}; comparison may be partial."
+            elif not a_has_activity or not b_has_activity:
+                empty_p = args.period_a if not a_has_activity else args.period_b
+                message = f"No dated library activity found in period {empty_p}. The comparison may be partial."
         elif insufficient_data:
             message = "Your library has no liked videos, playlist items, or subscriptions to analyze."
 
