@@ -38,3 +38,9 @@ Runs daily (`0 6 * * *` UTC) and on `workflow_dispatch` via `scripts/run_live_ch
 | **TOTAL** | **1917** | **182** | **91%** | — |
 
 *\*Note: `server.py` stdio handlers execute in subprocesses during `test_mcp_*.py` and `test_team_workflow.py`, so in-process line coverage excludes those subprocess lines.*
+
+## Clean setup & install rehearsal (`NFR-18`)
+
+- **Date / Commit:** 2026-11-27 (`44da007` on Windows 11, Python 3.12.0, `uv 0.11.3`)
+- **Steps timed:** `uv sync --extra test` + `uv run pytest` (27.84 s) + stdio MCP `recommend_videos` & `analyze_engagement` call against `tests/team_fixture.py` (1.86 s)
+- **Total observed time:** **< 1 minute** (well within the `< 30 minutes` `NFR-18` target).
