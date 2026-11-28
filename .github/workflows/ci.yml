@@ -25,5 +25,7 @@ jobs:
         run: uv run ruff check src tests scripts
       - name: Run fixture tests with coverage
         run: uv run pytest --cov=youtube_mcp --cov-report=term-missing
+      - name: Enforce >=80% core module coverage (NFR-16)
+        run: uv run coverage report --include="src/youtube_mcp/similarity.py,src/youtube_mcp/playlist_selection.py,src/youtube_mcp/playlists.py,src/youtube_mcp/recommendations.py,src/youtube_mcp/engagement.py" --fail-under=80
       - name: Validate skills, brain links, and secrets
         run: uv run python scripts/validate_repo.py

@@ -10,6 +10,7 @@ Entry point to the team's second brain.
   - [[playlist-approval-research]]
 - projects/ : active deadlines
 - areas/ : ongoing responsibilities
+  - [[stage-reviews]]
 - resources/ : reference material
   - [[second-brain-method]]
   - [[mcp-tool-contracts]]
