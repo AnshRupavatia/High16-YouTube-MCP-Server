@@ -1,5 +1,7 @@
 # Release readiness · 27 November 2026
 
+See the [28 November Stage 4 closeout](stage4-closeout.md) for the latest rehearsal, hosted probe and remaining sign-off steps. The findings below describe the earlier integration review.
+
 Reviewed the team branches and the merged `main` at `47f436a`. That tree matches the rehearsed Stage 3b branch. GitHub Windows and Ubuntu CI passed on the merge commit. The repository recorded no submitted human reviews on the merged workstream PRs. Review and approval are still required for subsequent changes.
 
 ## Findings

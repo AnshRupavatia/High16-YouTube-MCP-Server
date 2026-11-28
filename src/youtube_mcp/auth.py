@@ -56,12 +56,22 @@ class DesktopClient:
     @classmethod
     def from_file(cls, path: Path) -> "DesktopClient":
         try:
-            data = json.loads(path.read_text(encoding="utf-8"))["installed"]
+            return cls.from_json(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError):
+            raise ToolError(
+                "OAUTH_CONFIG_REQUIRED", "A Google Desktop OAuth client file is required.",
+                "Set YOUTUBE_MCP_OAUTH_CLIENT_FILE to a desktop client JSON file outside the repository.",
+            ) from None
+
+    @classmethod
+    def from_json(cls, text: str) -> "DesktopClient":
+        try:
+            data = json.loads(text)["installed"]
             client_id, client_secret = data["client_id"], data["client_secret"]
             if not all(isinstance(value, str) and value for value in (client_id, client_secret)):
                 raise ValueError
             return cls(client_id, client_secret)
-        except (OSError, ValueError, KeyError, TypeError):
+        except (ValueError, KeyError, TypeError):
             raise ToolError(
                 "OAUTH_CONFIG_REQUIRED", "A Google Desktop OAuth client file is required.",
                 "Set YOUTUBE_MCP_OAUTH_CLIENT_FILE to a desktop client JSON file outside the repository.",
