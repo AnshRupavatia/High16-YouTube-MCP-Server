@@ -2,8 +2,8 @@
 title: Agent skills format and second-brain workflow
 requirements: [SK-1, SK-2, SK-3, SK-4, SK-5, SK-6, SK-7, SK-8, SB-1, SB-3, TQ-7]
 owner: Vraj Vashi
-date: 2026-11-24
-status: inbox
+date: 2026-11-28
+status: distilled
 ---
 
 Agent Skills package repeatable assistant workflows as folders under `skills/<skill-name>/SKILL.md` following the `agentskills.io` convention.

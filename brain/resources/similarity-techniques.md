@@ -2,8 +2,8 @@
 title: Video similarity techniques and scoring model
 requirements: [FR-1.1, FR-1.2, FR-1.3, FR-1.4, FR-1.5, FR-1.6, FR-1.7, FR-1.8, NFR-5, NFR-9, NFR-20, TBD-2]
 owner: Vraj Vashi
-date: 2026-11-24
-status: inbox
+date: 2026-11-28
+status: distilled
 ---
 
 `find_similar_videos` (FR-1) computes objective, metadata-based similarity without relying on YouTube's deprecated related-videos endpoint or watch history (BR-5).

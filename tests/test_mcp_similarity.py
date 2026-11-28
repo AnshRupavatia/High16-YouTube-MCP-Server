@@ -23,6 +23,7 @@ def test_stdio_similarity_tools(tmp_path):
             details = await session.call_tool("get_video_details", {"video": SRC_VIDEO.id})
             assert not details.isError
             assert details.structuredContent["data"]["video_id"] == SRC_VIDEO.id
+            assert "metadata" in details.structuredContent["data"]["metadata_only_notice"].lower()
 
             sim_vids = await session.call_tool("find_similar_videos", {"video": f"https://youtu.be/{SRC_VIDEO.id}"})
             assert not sim_vids.isError
@@ -35,5 +36,9 @@ def test_stdio_similarity_tools(tmp_path):
             bad = await session.call_tool("find_similar_videos", {"video": "invalid"})
             assert bad.isError
             assert bad.structuredContent["error"]["code"] == "INVALID_ID"
+
+            bad_ch = await session.call_tool("find_similar_channels", {"channel": "invalid-channel"})
+            assert bad_ch.isError
+            assert bad_ch.structuredContent["error"]["code"] == "INVALID_ID"
 
     asyncio.run(exercise())
