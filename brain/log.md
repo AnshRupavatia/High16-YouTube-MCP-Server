@@ -1,6 +1,8 @@
 # Brain Log
 Record every brain-ingest / brain-refine / brain-query run here (date, who, what).
 
+- 2026-11-28 · Sachin workstream · Verified saved credential status with Windows Credential Locker, recorded the scheduled live-check handoff, and confirmed the project’s 100 daily search queries and 10,000 general daily units from Google Cloud Console screenshots.
+
 - 2026-11-26 · Sachin workstream · The user ran the capped read-only check from a fresh Windows PowerShell process. The saved grant refreshed and the live YouTube channel matched. The result is recorded in the local acceptance notes.
 
 - 2026-11-26 · Sachin workstream · Recorded the user's successful read-only login and saved credential status. Manually added [[oauth-testing-mode]] and [[youtube-quota-and-cache]] and added a capped channel-check command for live refresh evidence.
