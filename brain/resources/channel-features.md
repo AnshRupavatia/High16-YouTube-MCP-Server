@@ -2,8 +2,8 @@
 title: Channel feature vector and similarity matching
 requirements: [FR-2.1, FR-2.2, FR-2.3, FR-2.4, FR-2.5, NFR-9, NFR-20]
 owner: Vraj Vashi
-date: 2026-11-24
-status: inbox
+date: 2026-11-28
+status: distilled
 ---
 
 `find_similar_channels` (FR-2) identifies comparable YouTube creators from channel profile metadata and recent upload activity.
@@ -29,6 +29,6 @@ Channels with fewer than 3 recent uploads are flagged `low_confidence: true` (FR
 
 ## Candidate Gathering and Ranking (FR-2.3, FR-2.4)
 
-Gather candidate channels from topic searches (`provider.search_channels`) and from channels appearing in similar-video searches (`provider.search_videos` -> `provider.videos`). Exclude the source channel, deduplicate, and score candidates by weighted cosine similarity across text terms, categories, and duration proximity. Return `channel_id`, `title`, `handle`, `url`, `score`, `score_breakdown`, `shared_topics`, and `low_confidence` (default `10`, max `50`).
+Gather candidate channels from topic searches (`provider.search_channels`) and from channels appearing in similar-video searches (`provider.search_videos` -> `provider.videos`). Preserve both sources in the bounded candidate pool and exclude the source channel before applying `MAX_CANDIDATES` (`50`), deduplicate, and score candidates by weighted cosine similarity across text terms (`0.65`), categories (`0.20`), and duration proximity (`0.15`). Return `channel_id`, `title`, `handle`, `url`, `score`, `score_breakdown`, `shared_topics`, and `low_confidence` (default `10`, max `50`).
 
 Related: [[similarity-techniques]] [[mcp-tool-contracts]] [[second-brain-method]]

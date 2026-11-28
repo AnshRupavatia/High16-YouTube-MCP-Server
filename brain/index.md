@@ -3,9 +3,6 @@ Entry point to the team's second brain.
 
 - [[log]]
 - inbox/ : unsorted notes
-  - [[similarity-techniques]]
-  - [[channel-features]]
-  - [[skills-and-second-brain-workflow]]
   - [[mcp-tool-contract-research]]
   - [[playlist-approval-research]]
 - projects/ : active deadlines
@@ -20,4 +17,7 @@ Entry point to the team's second brain.
   - [[fixture-and-ci-strategy]]
   - [[oauth-testing-mode]]
   - [[youtube-quota-and-cache]]
+  - [[similarity-techniques]]
+  - [[channel-features]]
+  - [[skills-and-second-brain-workflow]]
 - archive/ : inactive
