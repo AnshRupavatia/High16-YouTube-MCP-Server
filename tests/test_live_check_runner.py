@@ -1,5 +1,6 @@
 import importlib.util
 import json
+from datetime import datetime
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -15,6 +16,8 @@ from youtube_mcp.auth import (
     GoogleOAuth,
 )
 from youtube_mcp.provider import YouTubeDataProvider
+from youtube_mcp.quota import QuotaCost, QuotaLedger
+from youtube_mcp.storage import Storage
 
 _SPEC = importlib.util.spec_from_file_location(
     "run_live_check", Path(__file__).resolve().parents[1] / "scripts" / "run_live_check.py",
@@ -35,7 +38,9 @@ def configured(monkeypatch, tmp_path):
     return tmp_path / "report.json"
 
 
-def mock_google_and_youtube(monkeypatch, *, scopes=SCOPES, subject="fixture-subject", channel=CHANNEL, retry=True):
+def mock_google_and_youtube(
+    monkeypatch, *, scopes=SCOPES, subject="fixture-subject", channel=CHANNEL, retry=True, on_read=None,
+):
     calls = []
 
     def oauth_handler(request):
@@ -53,6 +58,8 @@ def mock_google_and_youtube(monkeypatch, *, scopes=SCOPES, subject="fixture-subj
         assert request.url.path.endswith("/channels")
         assert request.url.params["mine"] == "true"
         calls.append(request.method)
+        if on_read is not None:
+            on_read()
         if retry and len(calls) == 1:
             return httpx.Response(503)
         return httpx.Response(200, json={"items": [{"id": channel}]})
@@ -82,6 +89,22 @@ def test_scheduled_probe_verifies_identity_and_reports_actual_quota(configured, 
     }
     for secret in ("fixture-refresh", "fixture-access", "fixture-client-secret", CHANNEL):
         assert secret not in report + captured.out + captured.err
+
+
+def test_probe_reports_attempt_even_if_pacific_day_changes(configured, monkeypatch):
+    clock = datetime.fromisoformat("2026-11-29T07:59:59+00:00").timestamp()
+    monkeypatch.setattr(probe, "_quota", lambda path: QuotaLedger(
+        Storage(path), daily=QuotaCost(2, 0, 2), course_reserve=0, clock=lambda: clock,
+    ))
+
+    def roll_over():
+        nonlocal clock
+        clock += 2
+
+    calls = mock_google_and_youtube(monkeypatch, retry=False, on_read=roll_over)
+    assert probe.run_live_check(configured) == 0
+    assert calls == ["GET"]
+    assert json.loads(configured.read_text())["result"]["youtube_attempts"] == 1
 
 
 @pytest.mark.parametrize(("options", "error", "attempts"), [

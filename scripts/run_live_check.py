@@ -73,7 +73,7 @@ def _probe(client: DesktopClient, credentials: Credentials, state: Path) -> dict
         return {
             "channel_verified": True,
             "max_youtube_attempts": READ_ATTEMPTS,
-            "youtube_attempts": quota.status()["used"]["general_units"],
+            "youtube_attempts": quota.attempt_units(),
         }
     finally:
         provider.close()
