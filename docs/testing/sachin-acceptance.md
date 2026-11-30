@@ -15,6 +15,17 @@ On 2026-11-26, the user ran `youtube-mcp live-check` from a fresh PowerShell pro
 
 Merged baseline `b05c186` passed all 147 fixture tests in a fresh locked Windows environment, plus Ruff and repository validation.
 
+### Additional automated coverage · 1 December 2026
+
+All 180 fixture tests passed locally on Windows at `6f5b629`. Ruff and repository validation also passed. These tests did not contact Google or use real credentials.
+
+| Requirement | Evidence |
+| --- | --- |
+| FR-7 | `test_cli.py` checks custom budgets and reserves, unchanged Google limits, rejected settings, and logout with invalid settings. |
+| NFR-4 | `test_workflow_quota.py` checks the per-workflow limit and six worst-case runs of each workflow. |
+| NFR-14 | `test_transport_security.py` checks TLS settings and rejects callbacks with the wrong host or path. |
+| TBD-5 | `test_credential_store.py` checks store selection and failures for three platforms using simulated backends. Native macOS and Linux checks are still pending. |
+
 ### Credential stores
 
 - **Windows Credential Locker:** the 26 November live run covered saving and reading the grant across processes and using it for a bounded, read-only YouTube call. On 28 November, `status` again reported stored credentials, a saved channel, and no write scope. The configured backend resolved to `WinVaultKeyring`. The status command does not refresh expired access tokens.
