@@ -1,5 +1,5 @@
 ---
-title: Stage 1 to 3 review notes and ingestion audit
+title: Stage review notes and ingestion audit
 requirements: [SB-1, SB-2, SB-5, SK-3]
 ---
 
@@ -23,3 +23,10 @@ Confirmed **13 research and distilled notes** in `brain/` (exceeding the 10-note
 - **What worked:** All 9 MCP tools integrated behind `cli.py` and `server.py` with 147+ passing fixture tests, 91% overall coverage, and cross-platform Windows/Ubuntu CI.
 - **What did not:** Initial workstream PRs were merged without formal GitHub human review approvals, and three edge-case bugs (`DEF-001`, `DEF-002`, `DEF-003`) were only caught during post-merge audit.
 - **Change:** Require at least one human PR review before merging `fix/final-review` and subsequent Stage 4 changes, and maintain `docs/testing/defect-log.md`.
+
+## Stage 4 — Release rehearsal (Sat 28 Nov)
+- **What worked:** The merged baseline passed Windows and Ubuntu CI, and the combined synthetic fixture supported the end-to-end demo.
+- **What did not:** The original hosted check could not retrieve an OS-backed login. The candidate's in-memory probe resolves that dependency. A passing live run still requires a dedicated account's consent and Actions secrets.
+- **Change:** Review the closeout PR with a teammate before merge. Recheck the merged commit, record the live status separately from fixtures, and publish the release tag after sign-off.
+
+The vault count at Stage 1 included manually imported notes. The five additional entries recorded in [[log]] on 28 November close the recorded skill ingestion count without changing the original Stage 1 timing.

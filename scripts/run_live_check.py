@@ -1,87 +1,168 @@
-"""Scheduled quota-limited live YouTube API check runner (BR-6, TQ-5)."""
+"""Scheduled provider probe for a dedicated read-only Google grant."""
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from youtube_mcp.auth import AuthService, Credentials, DesktopClient, GoogleOAuth
+from youtube_mcp.provider import CHANNEL_ID, YouTubeDataProvider
+from youtube_mcp.quota import READ_ATTEMPTS, QuotaCost, QuotaLedger
+from youtube_mcp.schemas import ToolError
+from youtube_mcp.storage import ApiCache, Storage
+
+CLIENT_ENV = "YOUTUBE_OAUTH_CLIENT_JSON"
+GRANT_ENV = "YOUTUBE_LIVE_READ_GRANT"
+REPORT_PATH = Path("live-check-report.json")
 
 
-def run_live_check(
-    output_path: Path = Path("live-check-report.json"),
-    cli_cmd: list[str] | None = None,
-) -> int:
-    """Run `youtube-mcp live-check` when secrets exist, or emit a skipped report."""
-    client_file = os.environ.get("YOUTUBE_MCP_OAUTH_CLIENT_FILE", "").strip()
-    client_json = os.environ.get("YOUTUBE_OAUTH_CLIENT_JSON", "").strip()
-    temp_file: Path | None = None
+class ProbeStore:
+    """Keep the dedicated CI grant in process memory for one check."""
 
+    def __init__(self, credentials: Credentials | None = None):
+        self.credentials = credentials
+
+    def load(self) -> Credentials | None:
+        return self.credentials
+
+    def save(self, credentials: Credentials) -> None:
+        if credentials.can_write:
+            raise ToolError("WRITE_SCOPE_REFUSED", "The probe requires read-only consent.", "Use a read-only test grant.")
+        self.credentials = credentials
+
+    def delete(self) -> None:
+        self.credentials = None
+
+
+def _parse_grant(client: DesktopClient, raw_grant: str) -> Credentials:
     try:
-        if not client_file and not client_json:
-            report = {
-                "status": "skipped",
-                "reason": "YOUTUBE_OAUTH_CLIENT_JSON and YOUTUBE_MCP_OAUTH_CLIENT_FILE are not configured.",
-                "live_coverage": "unavailable",
-                "max_youtube_attempts": 2,
-            }
-            output_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-            print(json.dumps(report))
-            return 0
+        value = json.loads(raw_grant)
+        if not isinstance(value, dict) or set(value) != {"account_id", "channel_id", "refresh_token"}:
+            raise ValueError
+        account, channel, refresh = (value[k] for k in ("account_id", "channel_id", "refresh_token"))
+        if not all(isinstance(item, str) and item.strip() for item in (account, channel, refresh)):
+            raise ValueError
+        if not CHANNEL_ID.fullmatch(channel):
+            raise ValueError
+        return Credentials(client.client_id, account, channel, "", refresh, 0)
+    except (ValueError, TypeError):
+        raise ToolError("LIVE_GRANT_INVALID", "The CI grant is malformed.", "Provision a dedicated read-only grant.") from None
 
-        env = os.environ.copy()
-        if not client_file and client_json:
-            fd, raw_path = tempfile.mkstemp(prefix="yt-oauth-", suffix=".json")
-            os.close(fd)
-            temp_file = Path(raw_path)
-            temp_file.write_text(client_json, encoding="utf-8")
-            try:
-                os.chmod(temp_file, 0o600)
-            except OSError:
-                pass
-            env["YOUTUBE_MCP_OAUTH_CLIENT_FILE"] = str(temp_file)
 
-        cmd = cli_cmd or [sys.executable, "-m", "youtube_mcp.cli", "live-check"]
-        proc = subprocess.run(cmd, env=env, capture_output=True, text=True, check=False)
+def _quota(path: Path) -> QuotaLedger:
+    return QuotaLedger(Storage(path), daily=QuotaCost(READ_ATTEMPTS, 0, READ_ATTEMPTS), course_reserve=0)
 
-        if proc.returncode == 0:
-            payload = json.loads(proc.stdout.strip() or "{}")
-            report = {
-                "status": "passed",
-                "live_coverage": "verified",
-                "result": payload,
-            }
-            output_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-            print(json.dumps(report))
-            return 0
 
-        stderr_text = proc.stderr.strip()
-        if "REAUTH_REQUIRED" in stderr_text or "INTERACTIVE_LOGIN_REQUIRED" in stderr_text:
-            report = {
-                "status": "skipped",
-                "reason": "No saved non-interactive OAuth session available in CI keyring.",
-                "live_coverage": "unavailable",
-                "stderr": stderr_text,
-            }
-            output_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-            print(json.dumps(report))
-            return 0
-
-        report = {
-            "status": "failed",
-            "live_coverage": "error",
-            "returncode": proc.returncode,
-            "stderr": stderr_text,
+def _probe(client: DesktopClient, credentials: Credentials, state: Path) -> dict:
+    quota = _quota(state)
+    oauth = GoogleOAuth()
+    auth = AuthService(ProbeStore(credentials), lambda: client, oauth, purge=lambda _: None)
+    provider = YouTubeDataProvider(auth.session, quota=quota, cache=ApiCache(quota.storage))
+    try:
+        session = auth.session()
+        if oauth.subject(session.access_token) != credentials.account_id:
+            raise ToolError("ACCOUNT_CHANGED", "The test account changed.", "Provision the intended test grant.")
+        if provider.authorized_channel_id(session) != credentials.channel_id:
+            raise ToolError("CHANNEL_CHANGED", "The test channel changed.", "Provision the intended test grant.")
+        return {
+            "channel_verified": True,
+            "max_youtube_attempts": READ_ATTEMPTS,
+            "youtube_attempts": quota.attempt_units(),
         }
-        output_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-        print(json.dumps(report), file=sys.stderr)
-        return proc.returncode
     finally:
-        if temp_file is not None and temp_file.exists():
-            temp_file.unlink()
+        provider.close()
+        oauth.close()
+
+
+def run_live_check(output_path: Path = REPORT_PATH) -> int:
+    credentials_json = os.environ.get(GRANT_ENV, "").strip()
+    client_json = os.environ.get(CLIENT_ENV, "").strip()
+    if not credentials_json or not client_json:
+        report = {
+            "status": "skipped",
+            "live_coverage": "unavailable",
+            "reason": "Configure both the Desktop client and a dedicated read-only grant.",
+            "max_youtube_attempts": READ_ATTEMPTS,
+        }
+    else:
+        try:
+            client = DesktopClient.from_json(client_json)
+            credentials = _parse_grant(client, credentials_json)
+            with TemporaryDirectory(prefix="high16-live-") as directory:
+                result = _probe(client, credentials, Path(directory) / "probe.sqlite")
+            report = {"status": "passed", "live_coverage": "verified", "result": result}
+        except ToolError as error:
+            report = {"status": "failed", "live_coverage": "error", "code": error.code}
+        except Exception:
+            # Avoid publishing provider exceptions, command output or credential values in CI artifacts.
+            report = {"status": "failed", "live_coverage": "error", "code": "LIVE_CHECK_ERROR"}
+    text = json.dumps(report, indent=2)
+    output_path.write_text(text + "\n", encoding="utf-8")
+    print(text)
+    return int(report["status"] == "failed")
+
+
+def provision(client_path: Path, repo: str) -> int:
+    """Obtain explicit read-only consent and send the new grant directly to Actions."""
+    if not sys.stdin.isatty() or not sys.stdout.isatty():
+        print("Provisioning requires an interactive terminal.", file=sys.stderr)
+        return 1
+    if shutil.which("gh") is None:
+        print("Install and sign in to GitHub CLI before starting Google consent.", file=sys.stderr)
+        return 1
+    try:
+        client = DesktopClient.from_file(client_path)
+        store = ProbeStore()
+        oauth = GoogleOAuth()
+        auth = AuthService(store, lambda: client, oauth, purge=lambda _: None)
+        try:
+            with TemporaryDirectory(prefix="high16-provision-") as directory:
+                quota = _quota(Path(directory) / "probe.sqlite")
+                provider = YouTubeDataProvider(auth.session, quota=quota, cache=ApiCache(quota.storage))
+                try:
+                    auth.login(provider.authorized_channel_id)
+                finally:
+                    provider.close()
+        finally:
+            oauth.close()
+        grant = store.load()
+        if grant is None or not grant.channel_id:
+            print("The dedicated test account needs a YouTube channel.", file=sys.stderr)
+            return 1
+        # gh reads the value from stdin and encrypts it for the GitHub Actions environment.
+        payload = json.dumps({
+            "account_id": grant.account_id, "channel_id": grant.channel_id, "refresh_token": grant.refresh_token,
+        })
+        result = subprocess.run(
+            ["gh", "secret", "set", GRANT_ENV, "--repo", repo, "--env", "youtube-live-check"],
+            input=payload, text=True, capture_output=True, check=False,
+        )
+        if result.returncode:
+            print("GitHub CLI could not store the grant. Check your sign-in and environment access.", file=sys.stderr)
+            return 1
+        print("Dedicated read-only grant stored in the youtube-live-check Actions environment.")
+        return 0
+    except ToolError as error:
+        print(error.code, file=sys.stderr)
+        return 1
+    except OSError:
+        print("Provisioning needs GitHub CLI and readable local configuration.", file=sys.stderr)
+        return 1
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--provision", type=Path, metavar="DESKTOP_CLIENT_JSON")
+    parser.add_argument("--repo", default="AnshRupavatia/High16-YouTube-MCP-Server")
+    args = parser.parse_args()
+    return provision(args.provision, args.repo) if args.provision else run_live_check()
 
 
 if __name__ == "__main__":
-    raise SystemExit(run_live_check())
+    raise SystemExit(main())

@@ -5,6 +5,11 @@ Entry point to the team's second brain.
 - inbox/ : unsorted notes
   - [[mcp-tool-contract-research]]
   - [[playlist-approval-research]]
+  - [[scheduled-probe-identity]]
+  - [[scheduled-probe-budget]]
+  - [[candidate-source-limit]]
+  - [[engagement-stable-channel-identity]]
+  - [[proposal-independent-constraints]]
 - projects/ : active deadlines
 - areas/ : ongoing responsibilities
   - [[stage-reviews]]
