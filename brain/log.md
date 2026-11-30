@@ -1,6 +1,10 @@
 # Brain Log
 Record every brain-ingest / brain-refine / brain-query run here (date, who, what).
 
+- 2026-11-29 · Sachin workstream · Verified the Stage 4 candidate `0776e7d` in a fresh locked Windows environment. All 157 fixture tests, Ruff, and repository validation passed. The hosted probe with credentials omitted reported skipped / unavailable and a two-attempt cap. PR #10 was still awaiting human review, so final-commit rehearsal and tagging remained pending.
+
+- 2026-11-29 · Sachin workstream · Rehearsed the release on GitHub `main` at `107297e`. The installed MCP server returned redacted auth and quota status over stdio with zero YouTube units charged. The fixture session exercised all nine tools and listed all five skills. It produced a 590-second preview, refused unapproved creation, created the simulated playlist after approval, and replayed the saved result. The [manual GitHub live-check run](https://github.com/AnshRupavatia/High16-YouTube-MCP-Server/actions/runs/46188765047) uploaded a report marked skipped / unavailable. Requested Utkarsh’s human review on [Stage 4 PR #10](https://github.com/AnshRupavatia/High16-YouTube-MCP-Server/pull/10). The rehearsal predates the final release commit.
+
 - 2026-11-28 · Sachin workstream · Verified saved credential status with Windows Credential Locker, recorded the scheduled live-check handoff, and confirmed the project’s 100 daily search queries and 10,000 general daily units from Google Cloud Console screenshots.
 
 - 2026-11-26 · Sachin workstream · The user ran the capped read-only check from a fresh Windows PowerShell process. The saved grant refreshed and the live YouTube channel matched. The result is recorded in the local acceptance notes.
