@@ -43,6 +43,17 @@ $env:YOUTUBE_MCP_OAUTH_CLIENT_FILE = (Read-Host 'Paste the Desktop OAuth JSON pa
 
 The live check refreshes the stored grant and verifies the saved channel with at most two YouTube Data API read attempts. It reports a redacted result. Use the installed `youtube-mcp` executable as the stdio command, with arguments `run --skills-dir ABSOLUTE_PATH_TO_SKILLS` and the same OAuth client file variable in the MCP client environment.
 
+### Local quota settings
+
+Set these optional environment variables before starting the CLI or in the MCP client's environment for the server. Restart the server after a change. `youtube-mcp status` shows the active values.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `YOUTUBE_MCP_DAILY_BUDGET` | 10000 | Course units available per Pacific day |
+| `YOUTUBE_MCP_QUOTA_RESERVE` | 500 | Course units kept unused, up to the daily budget |
+
+Both values must be whole numbers. Invalid values return `QUOTA_CONFIG_INVALID` before any YouTube call. Logout still works. These settings do not change the separate limits of 100 daily searches and 10,000 general units tracked for the Google project. When lowering the budget below 500, lower the reserve too.
+
 ## Google write consent
 
 For a server launched with `youtube-mcp run`, the approval command uses `state.sqlite` in the per-user `high16-youtube-mcp` application data directory. To print the database path locally, run:

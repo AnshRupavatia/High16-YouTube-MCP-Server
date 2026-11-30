@@ -117,6 +117,34 @@ def test_status_and_logout_cli_purge_only_account_state(tmp_path, monkeypatch, c
     assert quota.status()["used"]["general_units"] == 1
 
 
+@pytest.fixture
+def signed_out_cli(tmp_path, monkeypatch):
+    monkeypatch.setattr(cli, "_state_path", lambda: tmp_path / "state.sqlite")
+    monkeypatch.setattr(cli.KeyringStore, "load", lambda _store: None)
+
+
+def test_status_uses_configured_budget_and_keeps_google_limits(signed_out_cli, monkeypatch, capsys):
+    monkeypatch.setenv("YOUTUBE_MCP_DAILY_BUDGET", "3000")
+    monkeypatch.setenv("YOUTUBE_MCP_QUOTA_RESERVE", "250")
+    assert cli.main(["status"]) == 0
+    quota = json.loads(capsys.readouterr().out)["quota"]
+    assert quota["limits"] == {"course_units": 3000, "search_calls": 100, "general_units": 10000}
+    assert quota["course_reserve"] == 250
+    assert quota["remaining"]["course_units"] == 2750
+
+
+@pytest.mark.parametrize(("budget", "reserve"), [
+    ("plenty", "0"), ("-1", "0"), ("1.5", "0"), ("100", "101"), ("100", ""),
+])
+def test_invalid_quota_settings_stop_status_but_not_logout(signed_out_cli, monkeypatch, capsys, budget, reserve):
+    monkeypatch.setenv("YOUTUBE_MCP_DAILY_BUDGET", budget)
+    monkeypatch.setenv("YOUTUBE_MCP_QUOTA_RESERVE", reserve)
+    assert cli.main(["status"]) == 1
+    assert json.loads(capsys.readouterr().err)["error"]["code"] == "QUOTA_CONFIG_INVALID"
+    assert cli.main(["logout"]) == 0
+    assert json.loads(capsys.readouterr().out)["logged_out"] is True
+
+
 def test_run_cli_serves_redacted_status_over_stdio(tmp_path):
     program = (
         "import sys; from pathlib import Path; from youtube_mcp import cli; "
