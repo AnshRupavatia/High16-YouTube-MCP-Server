@@ -70,6 +70,25 @@ youtube-mcp authorize-write PROPOSAL_ID
 
 Use the Google account and YouTube channel from the preview. The command opens a fresh Google consent screen and verifies both identities. Return to the MCP client and call `create_playlist` to create the approved playlist. Every new proposal still needs its own local approval. `youtube-mcp logout` clears the stored grant and account data.
 
+## Troubleshooting sign-in and quota
+
+| Error code | What to do |
+| --- | --- |
+| `OAUTH_CONFIG_REQUIRED` | Set `YOUTUBE_MCP_OAUTH_CLIENT_FILE` to your Desktop app JSON file. |
+| `REAUTH_REQUIRED` | Run `youtube-mcp login`. If an expired grant is still stored, run `youtube-mcp logout` first. |
+| `ALREADY_SIGNED_IN` | Run `youtube-mcp logout` before signing in with another account. |
+| `OAUTH_STATE_MISMATCH` or `OAUTH_TIMEOUT` | Run `youtube-mcp login` again and use the newly opened browser page. |
+| `CREDENTIAL_STORE_UNAVAILABLE` | Unlock Windows Credential Locker, macOS Keychain or Linux Secret Service and retry. |
+| `NO_YOUTUBE_CHANNEL` | Create a YouTube channel for the account, then log out and sign in again. |
+| `QUOTA_BUDGET_EXCEEDED` | Run `youtube-mcp status` to check the remaining budget. Reduce the request or wait for the Pacific midnight reset. |
+| `QUOTA_CONFIG_INVALID` | Correct or unset the [local quota settings](#local-quota-settings). |
+
+## Delete local account data
+
+Run `youtube-mcp logout` to revoke the Google grant and delete the saved credentials, cached data and proposals for the signed-in account. The quota history is kept. If no credentials are stored, logout does not delete any cached data or proposals.
+
+Check `revoked` in the output. If it is `false`, Google did not confirm the revocation, although the local data was deleted. Remove the app's access from your Google Account's third-party connections page.
+
 ## Developer integration
 
 See the [MCP tool and resource reference](mcp-tools.md) for arguments, response fields and errors.
