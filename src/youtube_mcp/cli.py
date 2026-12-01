@@ -9,6 +9,7 @@ import re
 import sqlite3
 import sys
 from contextlib import ExitStack, closing, contextmanager
+from dataclasses import replace
 from pathlib import Path
 
 from platformdirs import user_data_path
@@ -19,7 +20,7 @@ from .engagement import EngagementArgs, EngagementService
 from .playlists import PlaylistService
 from .proposal_store import ProposalStore
 from .provider import YouTubeDataProvider
-from .quota import READ_ATTEMPTS, QuotaLedger
+from .quota import DEFAULT_DAILY, DEFAULT_RESERVE, READ_ATTEMPTS, QuotaLedger
 from .recommendations import RecommendArgs, RecommendationService
 from .schemas import ToolError
 from .server import Tool, build_server, run_stdio
@@ -41,6 +42,32 @@ def _config() -> DesktopClient:
         "OAUTH_CONFIG_REQUIRED", "The Google Desktop OAuth client file is missing.",
         "Set YOUTUBE_MCP_OAUTH_CLIENT_FILE to the file path outside the repository.",
     )
+
+
+def _quota_setting(name: str, default: int) -> int:
+    value = os.environ.get(name, "").strip()
+    if not value:
+        return default
+    if not re.fullmatch(r"[0-9]{1,9}", value):
+        raise _quota_config_error()
+    return int(value)
+
+
+def _quota_config_error() -> ToolError:
+    return ToolError(
+        "QUOTA_CONFIG_INVALID", "The local quota settings are invalid.",
+        "Set YOUTUBE_MCP_DAILY_BUDGET and YOUTUBE_MCP_QUOTA_RESERVE to whole numbers. "
+        "The reserve cannot exceed the budget.",
+    )
+
+
+def _quota_ledger(storage: Storage) -> QuotaLedger:
+    """Apply local budget settings without changing Google's project limits."""
+    budget = _quota_setting("YOUTUBE_MCP_DAILY_BUDGET", DEFAULT_DAILY.course_units)
+    reserve = _quota_setting("YOUTUBE_MCP_QUOTA_RESERVE", DEFAULT_RESERVE)
+    if reserve > budget:
+        raise _quota_config_error()
+    return QuotaLedger(storage, daily=replace(DEFAULT_DAILY, course_units=budget), course_reserve=reserve)
 
 
 def _state_path() -> Path:
@@ -84,7 +111,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         with ExitStack() as stack:
             storage = Storage(_state_path())
-            quota = QuotaLedger(storage)
+            # Logout must remain available when the quota settings are invalid.
+            quota = QuotaLedger(storage) if args.command == "logout" else _quota_ledger(storage)
             proposals = ProposalStore(storage.path)
             cache = ApiCache(storage)
             oauth = GoogleOAuth()

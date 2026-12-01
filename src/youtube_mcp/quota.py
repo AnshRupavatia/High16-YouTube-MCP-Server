@@ -35,6 +35,8 @@ class QuotaCost:
         return QuotaCost(*(a - b for a, b in zip(self.values(), other.values())))
 
 
+DEFAULT_DAILY = QuotaCost(10000, 100, 10000)
+DEFAULT_RESERVE = 500
 READ_COST = QuotaCost(1, 0, 1)
 INSERT_COST = QuotaCost(50, 0, 50)
 METHOD_COST = {
@@ -69,8 +71,8 @@ class QuotaLedger:
         self,
         storage: Storage,
         *,
-        daily: QuotaCost = QuotaCost(10000, 100, 10000),
-        course_reserve: int = 500,
+        daily: QuotaCost = DEFAULT_DAILY,
+        course_reserve: int = DEFAULT_RESERVE,
         clock: Callable[[], float] = time,
     ):
         if not QuotaCost().fits(daily) or not 0 <= course_reserve <= daily.course_units:
