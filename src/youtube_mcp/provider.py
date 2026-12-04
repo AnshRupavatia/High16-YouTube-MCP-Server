@@ -229,6 +229,8 @@ class YouTubeDataProvider:
                         pass
                     raise _unreadable(write)
                 error = _status_error(response.status_code, _reasons(response), resource, write)
+                if error.code == "QUOTA_EXCEEDED":
+                    self.quota.mark_exhausted()
                 retryable = response.status_code in TRANSIENT_STATUS and error.code == "UPSTREAM_ERROR"
             if not retryable or attempt + 1 == attempts:
                 raise error

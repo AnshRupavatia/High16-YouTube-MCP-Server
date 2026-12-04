@@ -412,3 +412,56 @@ def test_account_switch_before_write_leaves_approved_proposal_pending(adapter):
     assert exc.value.code == "ACCOUNT_CHANGED"
     assert store.get(proposal_id).state == "pending"
     assert len(requests) == 2
+
+
+def test_quota_exceeded_stops_further_calls_until_reset(adapter):
+    """FR-7.4: after quotaExceeded no further YouTube call is made that day (#20)."""
+    exhausted = {"on": False}
+
+    def handler(request):
+        if exhausted["on"]:
+            return httpx.Response(403, json={"error": {"errors": [{"reason": "quotaExceeded"}]}})
+        return httpx.Response(200, json={"items": [video_record(request.url.params["id"])]})
+
+    provider, requests, _ = adapter(handler)
+    assert provider.videos([VIDEO_ID])[0].id == VIDEO_ID
+    exhausted["on"] = True
+    with pytest.raises(ToolError) as first:
+        provider.videos(["00000000002"])
+    assert first.value.code == "QUOTA_EXCEEDED"
+    assert len(requests) == 2
+    assert provider.quota.status()["youtube_quota_exhausted"] is True
+
+    # Fresh data, a write, and whole workflows are refused without any network attempt.
+    for call in (
+        lambda: provider.videos(["00000000003"]),
+        lambda: provider.search_videos("optics", 5),
+        lambda: provider.quota.check(QuotaEstimate(reads=1)),
+        lambda: provider.quota.reserve(QuotaEstimate(reads=1)).__enter__(),
+    ):
+        with pytest.raises(ToolError) as exc:
+            call()
+        assert exc.value.code == "QUOTA_EXCEEDED"
+    assert len(requests) == 2
+    # Cached responses are still served.
+    assert provider.videos([VIDEO_ID])[0].id == VIDEO_ID
+    assert len(requests) == 2
+
+
+def test_quota_exhaustion_clears_at_the_pacific_reset(tmp_path):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    pacific = ZoneInfo("America/Los_Angeles")
+    now = datetime(2026, 12, 4, 23, 59, tzinfo=pacific).timestamp()
+    quota = QuotaLedger(Storage(tmp_path / "state.sqlite"), clock=lambda: now)
+    quota.mark_exhausted()
+    quota.mark_exhausted()  # Repeated reports are harmless.
+    with pytest.raises(ToolError) as exc:
+        quota.debit("videos.list")
+    assert exc.value.code == "QUOTA_EXCEEDED"
+    assert quota.status()["used"]["course_units"] == 0
+    now = datetime(2026, 12, 5, 0, 0, 1, tzinfo=pacific).timestamp()
+    assert quota.status()["youtube_quota_exhausted"] is False
+    quota.debit("videos.list")
+    assert quota.status()["used"]["course_units"] == 1

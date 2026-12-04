@@ -66,6 +66,14 @@ def _over_budget() -> ToolError:
     )
 
 
+def _youtube_exhausted() -> ToolError:
+    return ToolError(
+        "QUOTA_EXCEEDED",
+        "YouTube reported that today's API quota is used up, so no further calls are made.",
+        "Retry after the midnight Pacific reset. Cached results remain available.",
+    )
+
+
 class QuotaLedger:
     def __init__(
         self,
@@ -101,13 +109,27 @@ class QuotaLedger:
         held = db.execute(f"SELECT {sums} FROM quota_reservations WHERE day=?", (day,)).fetchone()
         return QuotaCost(*used), QuotaCost(*held)
 
+    @staticmethod
+    def _exhausted(db: Connection, day: str) -> bool:
+        return db.execute("SELECT 1 FROM quota_exhausted WHERE day=?", (day,)).fetchone() is not None
+
+    def mark_exhausted(self) -> None:
+        """Stop further YouTube calls until the Pacific reset after quotaExceeded (FR-7.4)."""
+        with self.storage.transaction() as db:
+            day = self._now().date().isoformat()
+            db.execute("DELETE FROM quota_exhausted WHERE day < ?", (day,))
+            db.execute("INSERT OR IGNORE INTO quota_exhausted VALUES (?, ?)", (day, self.clock()))
+
     def _available(self, db: Connection, day: str) -> QuotaCost:
         used, held = self._totals(db, day)
         return self.capacity - used - held
 
     def check(self, estimate: QuotaEstimate) -> None:
         with self.storage.transaction() as db:
-            if not _cost(estimate).fits(self._available(db, self._now().date().isoformat())):
+            day = self._now().date().isoformat()
+            if self._exhausted(db, day):
+                raise _youtube_exhausted()
+            if not _cost(estimate).fits(self._available(db, day)):
                 raise _over_budget()
 
     @contextmanager
@@ -132,6 +154,8 @@ class QuotaLedger:
         reservation = uuid4().hex
         with self.storage.transaction() as db:
             day = self._now().date().isoformat()
+            if self._exhausted(db, day):
+                raise _youtube_exhausted()
             if not cost.fits(self._available(db, day)):
                 raise _over_budget()
             claimed = claim is None or claim(db)
@@ -154,6 +178,8 @@ class QuotaLedger:
         cost = METHOD_COST[method]
         with self.storage.transaction() as db:
             day = self._now().date().isoformat()
+            if self._exhausted(db, day):
+                raise _youtube_exhausted()
             reservation = self._active.get()
             if reservation is None:
                 if not cost.fits(self._available(db, day)):
@@ -183,10 +209,12 @@ class QuotaLedger:
         with self.storage.transaction() as db:
             today = self._now().date()
             used, held = self._totals(db, today.isoformat())
+            exhausted = self._exhausted(db, today.isoformat())
         reset = datetime.combine(today + timedelta(days=1), datetime.min.time(), self.pacific)
         remaining = self.capacity - used - held
         return {
             "usage_scope": "tracked_by_this_server",
+            "youtube_quota_exhausted": exhausted,
             "resets_at": reset.isoformat(),
             "course_reserve": self.course_reserve,
             "limits": asdict(self.daily),
