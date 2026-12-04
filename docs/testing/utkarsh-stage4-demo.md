@@ -30,5 +30,5 @@ Prompt: *"What date sources does FR-4 use for liked videos, subscriptions, and p
 2. **ADR:** [0003-analytics-date-provenance.md](../adr/0003-analytics-date-provenance.md) (`TBD-3`)
 3. **Code:** [engagement.py](../../src/youtube_mcp/engagement.py) (`_entry_date`, `_to_period`, `_ranked_channels`)
 4. **Tests:** [test_engagement.py](../../tests/test_engagement.py) & [test_mcp_analytics.py](../../tests/test_mcp_analytics.py)
-5. **Defect & regression:** `DEF-002` in [defect-log.md](defect-log.md) (`38d3b01`)
+5. **Defect & regression:** `DEF-002` in [Defect log](../defects.md) (`38d3b01`)
 6. **Traceability:** [traceability.md](../traceability.md)

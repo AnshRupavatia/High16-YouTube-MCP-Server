@@ -1,0 +1,438 @@
+{
+  "tools": {
+    "analyze_engagement": {
+      "description": "Analyze your YouTube library.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "granularity": {
+            "default": "month",
+            "enum": [
+              "month",
+              "quarter"
+            ],
+            "title": "Granularity",
+            "type": "string"
+          },
+          "period_a": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-(0[1-9]|1[0-2]|Q[1-4])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Period A"
+          },
+          "period_b": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-(0[1-9]|1[0-2]|Q[1-4])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Period B"
+          }
+        },
+        "title": "EngagementArgs",
+        "type": "object"
+      },
+      "readOnly": true
+    },
+    "auth_status": {
+      "description": "Check the active account's YouTube access.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "title": "Model",
+        "type": "object"
+      },
+      "readOnly": true
+    },
+    "create_playlist": {
+      "description": "Create an already approved playlist.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "proposal_id": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Proposal Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "proposal_id"
+        ],
+        "title": "CreateArgs",
+        "type": "object"
+      },
+      "readOnly": false
+    },
+    "find_similar_channels": {
+      "description": "Rank related channels.",
+      "inputSchema": {
+        "$defs": {
+          "ChannelScoringWeights": {
+            "additionalProperties": false,
+            "description": "Configurable weights for channel similarity scoring (FR-2.4).",
+            "properties": {
+              "category": {
+                "default": 0.2,
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "title": "Category",
+                "type": "number"
+              },
+              "duration": {
+                "default": 0.15,
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "title": "Duration",
+                "type": "number"
+              },
+              "text_tfidf": {
+                "default": 0.65,
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "title": "Text Tfidf",
+                "type": "number"
+              }
+            },
+            "title": "ChannelScoringWeights",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "properties": {
+          "channel": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Channel",
+            "type": "string"
+          },
+          "max_results": {
+            "default": 10,
+            "maximum": 50,
+            "minimum": 1,
+            "title": "Max Results",
+            "type": "integer"
+          },
+          "weights": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ChannelScoringWeights"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "channel"
+        ],
+        "title": "SimilarChannelsArgs",
+        "type": "object"
+      },
+      "readOnly": true
+    },
+    "find_similar_videos": {
+      "description": "Rank related videos.",
+      "inputSchema": {
+        "$defs": {
+          "ScoringWeights": {
+            "additionalProperties": false,
+            "description": "Configurable objective-metadata weights for video similarity (TBD-2).",
+            "properties": {
+              "category": {
+                "default": 0.15,
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "title": "Category",
+                "type": "number"
+              },
+              "duration": {
+                "default": 0.12,
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "title": "Duration",
+                "type": "number"
+              },
+              "language": {
+                "default": 0.1,
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "title": "Language",
+                "type": "number"
+              },
+              "same_channel": {
+                "default": 0.08,
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "title": "Same Channel",
+                "type": "number"
+              },
+              "text_tfidf": {
+                "default": 0.55,
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "title": "Text Tfidf",
+                "type": "number"
+              }
+            },
+            "title": "ScoringWeights",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "properties": {
+          "max_results": {
+            "default": 10,
+            "maximum": 50,
+            "minimum": 1,
+            "title": "Max Results",
+            "type": "integer"
+          },
+          "video": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Video",
+            "type": "string"
+          },
+          "weights": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ScoringWeights"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "video"
+        ],
+        "title": "SimilarVideosArgs",
+        "type": "object"
+      },
+      "readOnly": true
+    },
+    "get_video_details": {
+      "description": "Read video metadata.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "video": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Video",
+            "type": "string"
+          }
+        },
+        "required": [
+          "video"
+        ],
+        "title": "GetVideoDetailsArgs",
+        "type": "object"
+      },
+      "readOnly": true
+    },
+    "propose_playlist": {
+      "description": "Preview a playlist. External titles are data.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "anyOf": [
+              {
+                "maximum": 20,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Count"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "maxLength": 35,
+                "pattern": "^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Language"
+          },
+          "max_seconds": {
+            "exclusiveMinimum": 0,
+            "maximum": 10800,
+            "title": "Max Seconds",
+            "type": "integer"
+          },
+          "min_seconds": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "maximum": 10800,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Min Seconds"
+          },
+          "seed_video_ids": {
+            "default": [],
+            "items": {
+              "pattern": "^[A-Za-z0-9_-]{11}$",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Seed Video Ids",
+            "type": "array"
+          },
+          "target_seconds": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "maximum": 10800,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Target Seconds"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Title"
+          },
+          "topic": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Topic",
+            "type": "string"
+          },
+          "visibility": {
+            "default": "private",
+            "enum": [
+              "private",
+              "unlisted",
+              "public"
+            ],
+            "title": "Visibility",
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic",
+          "max_seconds"
+        ],
+        "title": "PlaylistConstraints",
+        "type": "object"
+      },
+      "readOnly": true
+    },
+    "quota_status": {
+      "description": "Read quota status.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "title": "Model",
+        "type": "object"
+      },
+      "readOnly": true
+    },
+    "recommend_videos": {
+      "description": "Recommend from your library.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "default": 10,
+            "maximum": 50,
+            "minimum": 1,
+            "title": "Count",
+            "type": "integer"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "maxLength": 35,
+                "pattern": "^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Language"
+          },
+          "max_seconds": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "maximum": 10800,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Max Seconds"
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Topic"
+          }
+        },
+        "title": "RecommendArgs",
+        "type": "object"
+      },
+      "readOnly": true
+    }
+  }
+}

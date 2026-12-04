@@ -1,9 +1,11 @@
 import asyncio
+import json
 import sys
 from pathlib import Path
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
+from pydantic import AnyUrl
 from similarity_fixture import CH_SOURCE, SRC_VIDEO
 
 from youtube_mcp.proposal_store import ProposalStore
@@ -17,6 +19,11 @@ def test_team_fixture_seed_to_playlist(tmp_path):
     async def exercise():
         async with stdio_client(params) as (read, write), ClientSession(read, write) as session:
             await session.initialize()
+
+            skills = await session.read_resource(AnyUrl("youtube://skills"))
+            assert json.loads(skills.contents[0].text) == [
+                "brain-ingest", "brain-query", "brain-refine", "local-check", "video-to-playlist",
+            ]
 
             async def call(name, args):
                 result = await session.call_tool(name, args)

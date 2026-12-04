@@ -9,4 +9,4 @@ description: Answer project questions and draft SRS or ADR excerpts from the bra
 4. If the vault lacks an answer, state the gap explicitly and recommend adding a note via `brain-ingest`.
 5. Append a concise entry to `brain/log.md` recording the date, author, query goal, and cited notes.
 
-Reference: [Fixture and CI strategy](../../brain/resources/fixture-and-ci-strategy.md)
+Reference: [Fixture and CI strategy](../../../brain/resources/fixture-and-ci-strategy.md)

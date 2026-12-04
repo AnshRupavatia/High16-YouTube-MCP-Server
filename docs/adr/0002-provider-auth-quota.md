@@ -42,4 +42,4 @@ A playlist at the 20-video limit reserves 1,252 units. `test_workflow_quota.py` 
 
 `YOUTUBE_MCP_DAILY_BUDGET` and `YOUTUBE_MCP_QUOTA_RESERVE` configure the course budget. Google's search and general limits are enforced separately.
 
-Knowledge notes: [[oauth-testing-mode]], [[youtube-quota-and-cache]].
+[OAuth testing mode](../../brain/resources/oauth-testing-mode.md) · [YouTube quota and cache](../../brain/resources/youtube-quota-and-cache.md)

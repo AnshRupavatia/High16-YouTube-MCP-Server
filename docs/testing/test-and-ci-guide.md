@@ -9,7 +9,8 @@ Runs on every `pull_request` and push to `main` across `ubuntu-latest` and `wind
 1. `uv sync --locked --extra test` — install locked dependencies.
 2. `uv run ruff check src tests scripts` — lint all source, test, and script files.
 3. `uv run pytest --cov=youtube_mcp --cov-report=term-missing` — run fixture-only unit, integration, and stdio MCP system tests (zero live YouTube API calls).
-4. `uv run python scripts/validate_repo.py` — validate `SKILL.md` frontmatter and `brain/` citations (`SK-6`), resolve all `[[wikilinks]]` in `brain/` (`SB-1`), and scan for accidental secrets (`NFR-11`).
+4. `uv run python scripts/generate_mcp_schemas.py --check` ? verify the generated tool input schema snapshot.
+5. `uv run python scripts/validate_repo.py` — validate `SKILL.md` frontmatter and `brain/` citations (`SK-6`), resolve all `[[wikilinks]]` in `brain/` (`SB-1`), and scan for accidental secrets (`NFR-11`).
 
 ## Scheduled Live Check (`.github/workflows/live-check.yml`)
 

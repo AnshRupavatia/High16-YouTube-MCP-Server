@@ -136,9 +136,8 @@ def build_server(
         if str(uri) == "youtube://quota":
             return json.dumps(playlists.quota.status())
         if str(uri) == "youtube://skills":
-            return json.dumps(sorted(
-                file.parent.name for file in skills_dir.glob("*/SKILL.md")
-            ))
+            skill_names = {file.parent.name for file in skills_dir.rglob("SKILL.md")}
+            return json.dumps(sorted(skill_names))
         raise ValueError("Unknown resource")
 
     return server

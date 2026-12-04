@@ -15,14 +15,18 @@ Confirmed **13 research and distilled notes** in `brain/` (exceeding the 10-note
 - **Change:** Enforce `scripts/validate_repo.py` in PR CI so all `SKILL.md` frontmatter, brain citations, and wikilinks are checked automatically on every PR.
 
 ## Stage 2 — Design & ADRs (Wed 25 Nov)
+
+See [[stage-2-review]] for the design submission evidence.
 - **What worked:** ADRs (`0001-playlist-approval`, `0002-provider-auth-quota`, `0003-analytics-date-provenance`) closed TBD-1 through TBD-5 cleanly before integration.
 - **What did not:** `brain-refine` and timing benchmarks slipped past Stage 2.
 - **Change:** Track open design items explicitly in `docs/testing/release-readiness.md` rather than blocking fixture integration.
 
 ## Stage 3a/3b — Integration & Testing (Thu 26 – Fri 27 Nov)
+
+See [[stage-3-review]] for the testing submission evidence.
 - **What worked:** All 9 MCP tools integrated behind `cli.py` and `server.py` with 147+ passing fixture tests, 91% overall coverage, and cross-platform Windows/Ubuntu CI.
 - **What did not:** Initial workstream PRs were merged without formal GitHub human review approvals, and three edge-case bugs (`DEF-001`, `DEF-002`, `DEF-003`) were only caught during post-merge audit.
-- **Change:** Require at least one human PR review before merging `fix/final-review` and subsequent Stage 4 changes, and maintain `docs/testing/defect-log.md`.
+- **Change:** Require at least one human PR review before merging `fix/final-review` and subsequent Stage 4 changes, and maintain [the defect log](../../docs/defects.md).
 
 ## Stage 4 — Release rehearsal (Sat 28 Nov)
 - **What worked:** The merged baseline passed Windows and Ubuntu CI, and the combined synthetic fixture supported the end-to-end demo.

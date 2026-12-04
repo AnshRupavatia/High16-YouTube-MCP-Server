@@ -1,6 +1,7 @@
 ---
 title: Google OAuth Testing mode
 requirements: [FR-6, IR-3, NFR-10, BR-3]
+status: distilled
 ---
 
 Use a Google Desktop app client in one Cloud project. An External app in Testing requires the intended account on the test-user list. Google limits refresh-token lifetime to seven days for the YouTube scopes in this flow. Keep the downloaded client configuration outside the repository and store refresh tokens in the OS credential store.

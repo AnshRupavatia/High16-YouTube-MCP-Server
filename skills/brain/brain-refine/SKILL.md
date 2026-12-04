@@ -9,4 +9,4 @@ description: Distill reviewed brain/inbox/ notes into PARA folders, resolve dupl
 4. Update `brain/index.md` so each moved note appears under its refined PARA section, and run `python scripts/validate_repo.py` to confirm all wikilinks and skill citations pass.
 5. Append a dated entry to `brain/log.md` recording the date, author, action (`brain-refine`), and refined note stems.
 
-Reference: [Second-brain method and PARA conventions](../../brain/resources/second-brain-method.md)
+Reference: [Second-brain method and PARA conventions](../../../brain/resources/second-brain-method.md)

@@ -18,7 +18,7 @@ WIKILINK_RE = re.compile(r"\[\[([^\]]+)\]\]")
 
 def validate_skills(root: Path = ROOT) -> list[str]:
     errors: list[str] = []
-    skill_files = sorted((root / "skills").glob("*/SKILL.md"))
+    skill_files = sorted((root / "skills").rglob("SKILL.md"))
     if not skill_files:
         return ["No SKILL.md files found under skills/"]
     for skill_file in skill_files:

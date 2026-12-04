@@ -1,6 +1,7 @@
 ---
 title: Engagement date provenance and API limits
 requirements: [FR-4.1, FR-4.2, FR-4.3, FR-4.4, FR-4.5, FR-4.6, TBD-3]
+status: distilled
 ---
 
 YouTube Data API v3 does not expose watch history. Engagement analysis (`analyze_engagement`) must label the exact source and date provenance of every metric:
