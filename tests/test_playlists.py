@@ -53,6 +53,28 @@ def test_filtering_and_count():
     assert select_videos([], request(count=2))[1] == ("count", "target_seconds")
 
 
+def test_unlabelled_language_is_kept_after_verified_videos():
+    """FR-5.3: videos without language metadata are flagged, not dropped (regression for #19)."""
+    english, french, unlabelled = video(1, 30), video(2, 30, language="fr"), video(3, 30, language=None)
+    constraints = request(target_seconds=None, language="en", count=2)
+    assert select_videos([unlabelled, french, english], constraints) == ((english, unlabelled), ())
+    # A verified video still wins a single slot even when the unlabelled one ranks higher.
+    assert select_videos([unlabelled, english], request(target_seconds=None, language="en", count=1)) == (
+        (english,), (),
+    )
+    # The labelled mismatch is still excluded even when it leaves a shortfall.
+    assert select_videos([french], request(target_seconds=None, language="en", count=1)) == ((), ("count",))
+
+
+def test_preview_flags_unverified_language(setup):
+    provider, _, _, service = setup
+    provider.items = [video(1, 300), video(2, 300, language=None)]
+    preview = service.propose(request(language="en"))
+    flags = {entry["video_id"]: entry["language_verified"] for entry in preview["videos"]}
+    assert flags == {video(1, 300).id: True, video(2, 300, language=None).id: False}
+    assert preview["unverified_language_video_ids"] == [video(2, 300, language=None).id]
+
+
 def test_closest_preview_when_exact_count_forces_overshoot():
     candidates = [video(1, 600), video(2, 500), video(3, 301), video(4, 300)]
     selected, failures = select_videos(
