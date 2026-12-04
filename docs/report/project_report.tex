@@ -1,0 +1,308 @@
+% Project report: YouTube Video Intelligence MCP Server (Team High 16)
+% Compile with Tectonic, or run pdflatex twice to resolve references.
+% Individual reflections are drafts based on the workstream records.
+% Each team member should review their own paragraph before submission.
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[margin=1.9cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage[hidelinks]{hyperref}
+
+\setlist{itemsep=1pt,topsep=2pt,parsep=0pt}
+\linespread{1.06}
+\setlength{\parskip}{2pt}
+\setlength{\textfloatsep}{8pt}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\definecolor{reportnavy}{HTML}{183149}
+\definecolor{reportmuted}{HTML}{4C5C6A}
+\definecolor{reportrule}{HTML}{ABB8C3}
+
+\begin{document}
+
+% ---------------------------------------------------------------- Title
+\noindent
+\begin{minipage}{\textwidth}
+  {\small\sffamily\bfseries\color{reportnavy} Project Report}%
+  \hfill{\small\sffamily\bfseries\color{reportmuted} Team High 16}\par
+  \vspace{6pt}
+  {\fontsize{20}{24}\selectfont\bfseries\color{reportnavy}
+    YouTube Video Intelligence MCP Server\par}
+  \vspace{6pt}
+  {\color{reportrule}\hrule height 0.6pt}
+  \vspace{7pt}
+  \begin{tabularx}{\textwidth}{@{}X@{\hspace{10pt}}l@{\hspace{36pt}}X@{\hspace{10pt}}l@{}}
+    \textbf{Sachin Singh Nain} & {\small\sffamily\color{reportmuted} BT2024201} &
+    \textbf{Vraj Vashi} & {\small\sffamily\color{reportmuted} BT2024062} \\
+    \textbf{Rupavatia Ansh R} & {\small\sffamily\color{reportmuted} IMT2024057} &
+    \textbf{Utkarsh Rastogi} & {\small\sffamily\color{reportmuted} BT2024119}
+  \end{tabularx}\par
+  \vspace{6pt}
+  {\small\textbf{Repository}\quad
+    \href{https://github.com/AnshRupavatia/High16-YouTube-MCP-Server}%
+    {\nolinkurl{github.com/AnshRupavatia/High16-YouTube-MCP-Server}}}\par
+\end{minipage}
+
+\begin{abstract}
+\noindent We built a Python Model Context Protocol (MCP) server for YouTube discovery, library analysis and time-bounded playlists. It uses metadata to explain results and requires human approval for its sole write operation. The system uses SQLite for quota, caching and proposals. Five Agent Skills and an Obsidian vault support the team workflow.
+\end{abstract}
+
+% ---------------------------------------------------------------- 1
+\section{Introduction}
+
+A learner can ask an MCP client for a two-hour playlist on interferometry with no video over 20 minutes. The server explains its choices, checks the limits and waits for explicit approval before creating the playlist. The project uses the official YouTube Data API v3 and covers discovery, analysis and playlist creation.
+
+% ---------------------------------------------------------------- 2
+\section{Requirements and completion status}
+
+The SRS (v1.0) defines five features (FR-1--FR-5), three supporting services (FR-6--FR-8), eight
+skill requirements, 22 non-functional requirements and process requirements. Table~\ref{tab:fr}
+gives each feature's status. \emph{Offline} means verified with fixtures or mocked HTTP in CI;
+\emph{live} means run against the real API with a team account.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Functional requirements: tools, completion status and evidence}
+\label{tab:fr}
+\begin{tabularx}{\textwidth}{@{}l L l L@{}}
+\toprule
+ID & Requirement and MCP tool(s) & Status & Evidence \\
+\midrule
+FR-1 & Similar videos: \code{find\_similar\_videos}, \code{get\_video\_details} & Done (offline) & \code{test\_similarity.py}, \code{test\_mcp\_similarity.py}, Vraj's timing record \\
+FR-2 & Similar channels: \code{find\_similar\_channels} & Done (offline) & Same; regression DEF-001 \\
+FR-3 & Recommendations: \code{recommend\_videos} & Done (offline) & \code{test\_recommendations.py}, \code{test\_mcp\_analytics.py} \\
+FR-4 & Engagement analysis: \code{analyze\_engagement} & Done (offline) & \code{test\_engagement.py}; DEF-002. Category names instead of IDs open (\#18) \\
+FR-5 & Playlists: \code{propose\_playlist}, \code{create\_playlist} & Partial & Constraints, approval gate, replay and recovery tested offline; a live private \emph{preview} succeeded on 4~Dec. No live playlist \emph{write} recorded \\
+FR-6 & Authorisation: CLI \code{login}, \code{logout}, \code{authorize-write}; \code{auth\_status} & Done (live read) & Live read-only login, saved credentials and \code{live-check} on Windows, 26~Nov. Live write-scope consent and macOS/Linux keychains not yet checked \\
+FR-7 & Quota and caching: ledger, reservations, cache, \code{quota\_status} & Partial & Offline tests; Google project limits confirmed 28~Nov. Stopping calls after \code{quotaExceeded} (\#20) not yet on \code{main} \\
+FR-8 & MCP exposure: 9 tools, 2 resources & Done (offline) & Official SDK over stdio and MCP Inspector (Stage~3b record) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------------------------------------------------------------- 3
+\clearpage
+\section{System architecture}
+
+The MCP interface validates inputs against Pydantic schemas and returns structured results over stdio. The domain services share a provider interface with real HTTPS and fixture implementations. The OS keychain stores OAuth credentials, and SQLite WAL stores quotas, cached results and proposals.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[
+  font=\small, node distance=3.5mm and 6mm,
+  box/.style={draw, rounded corners=2pt, align=center, minimum height=8mm, fill=#1},
+  box/.default=white, arr/.style={-{Stealth[length=2mm]}, thick}]
+  \node[box=blue!8, minimum width=28mm] (client) {AI client\\(Claude, Inspector)};
+  \node[box=blue!8, right=10mm of client, minimum width=40mm] (mcp) {MCP interface\\schemas, summaries, logging};
+  \node[box=green!8, below=of mcp, minimum width=40mm] (svc) {Services: similarity,\\recommend, engagement, playlist};
+  \node[box=orange!12, below=of svc, minimum width=40mm] (prov) {Provider interface\\(real / fixture)};
+  \node[box=gray!12, right=10mm of prov, minimum width=26mm] (yt) {YouTube Data\\API v3 (HTTPS)};
+  \node[box=yellow!15, left=10mm of svc, minimum width=28mm] (quota) {Quota ledger,\\cache, proposals\\(SQLite, WAL)};
+  \node[box=yellow!15, left=10mm of prov, minimum width=28mm] (auth) {OAuth (PKCE)\\token in OS keychain};
+  \node[box=red!8, right=10mm of svc, minimum width=26mm] (cli) {Terminal approval\\(review proposal)};
+  \draw[arr] (client) -- node[above]{stdio} (mcp);
+  \draw[arr] (mcp) -- (svc);
+  \draw[arr] (svc) -- (prov);
+  \draw[arr] (prov) -- (yt);
+  \draw[arr] (svc) -- (quota);
+  \draw[arr] (prov) -- (auth);
+  \draw[arr] (cli) -- node[above, font=\scriptsize]{approves} (svc);
+\end{tikzpicture}
+\caption{Components of the server. Only the provider talks to YouTube; only the terminal can approve a write.}
+\label{fig:arch}
+\end{figure}
+
+Five ADRs cover approval, OAuth and quota, date provenance, scoring and the optional browser UI. The browser uses the shared dispatcher and requires a session token. Each ADR cites a distilled vault note.
+
+% ---------------------------------------------------------------- 4
+\section{Design of the main features}
+
+\subsection{Similar videos and channels (FR-1, FR-2)}
+Candidates come from a keyword search on the source's title and tags (the description is used when
+it has no tags, FR-1.7) and from the source channel's recent uploads. Each candidate $c$ is scored
+against the source $s$ as a normalised weighted sum of objective components:
+\begin{equation*}
+\text{score}(s,c)=\frac{\sum_k w_k\,x_k(s,c)}{\sum_k w_k},\qquad
+x_{\text{dur}}=\exp\!\left(-\frac{|d_c-d_s|}{d_s}\right),
+\end{equation*}
+where $x_{\text{text}}$ is the cosine similarity of TF-IDF vectors over title, tags and description,
+and category, language and same-channel are 0/1 matches. Default weights are 0.55 (text), 0.15
+(category), 0.12 (duration), 0.10 (language) and 0.08 (channel); callers may override them
+(FR-1.4). View and like counts are never used (FR-1.8), and each result carries a
+\code{score\_breakdown} (NFR-20). Channels are compared over vectors built from the description,
+keywords and recent uploads, with Jaccard category overlap and average duration; channels with
+fewer than three uploads are flagged as low confidence (FR-2.5).
+
+\subsection{Recommendations and engagement analysis (FR-3, FR-4)}
+An interest profile (term weights, categories, channels, median duration) is built from the user's
+likes, subscriptions and up to five owned playlists. Candidates exclude anything already liked or
+saved, are scored with the FR-1 technique and list their reasons (FR-3.4); sparse libraries fall
+back to topic search. The engagement tool reports top channels and categories with shares,
+monthly or quarterly trends, a duration distribution and a two-period comparison. Because the API
+gives no date for a like, each series states which date it uses and that watch history is
+unavailable (ADR 0003, FR-4.5).
+
+\subsection{Playlist creation with a confirmation gate (FR-5)}
+\code{propose\_playlist} reserves quota for the whole workflow up front (FR-5.6), then drops
+private, unavailable and live videos and duplicates; videos without language metadata are kept and
+flagged ``language not verified'' (FR-5.3). Selection is a bounded subset-sum dynamic programme
+over (number of videos, total seconds) that keeps the highest-ranked combination per state and
+picks the total closest to the target; within $\pm10\%$ is feasible, otherwise the closest preview
+is returned with the failed constraints named (FR-5.2). The proposal is stored with a SHA-256
+digest of its content.
+
+The user reviews the preview and types its ID in the separate terminal approval command, then uses \code{authorize-write} if Google write consent is needed. \code{create\_playlist} checks the digest, account, channel, 24-hour expiry and write scope. Claiming the proposal and reserving quota happen in one SQLite transaction. Replays return the saved result, and uncertain writes require reconciliation. Playlists are private by default.
+
+% ---------------------------------------------------------------- 5
+\clearpage
+\section{Safety, security and quota}
+
+\begin{itemize}
+  \item \textbf{Approval and metadata (NFR-9).} Titles, descriptions and tags are external data. Approval happens in the terminal, and \code{create\_playlist} is the sole write tool.
+  \item \textbf{OAuth and transport (FR-6, NFR-10, NFR-14).} Desktop OAuth uses PKCE and a loopback callback. Reads use \code{youtube.readonly}; a reviewed proposal can request the separate write scope. The OS keychain stores tokens. Google API traffic uses HTTPS.
+  \item \textbf{Quota and cache (FR-7).} The project has 100 searches and 10{,}000 general units daily. The local ledger charges 100 units per search, 1 per list and 50 per insert. It timestamps attempts, reserves the workflow budget before the first call and rejects over-budget work. Cache TTLs are 15~min for the library, 1~h for search and 24~h for metadata.
+\end{itemize}
+
+% ---------------------------------------------------------------- 6
+\section{Testing and AI-assisted development}
+
+Windows and Ubuntu CI build the wheel, run Ruff and fixture tests, and check the generated tool schemas, skill frontmatter, vault links and secret patterns. Core coverage must reach 80\%. The automated suite uses synthetic fixtures, temporary SQLite databases and mocked HTTP.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Test coverage by level}
+\label{tab:tests}
+\begin{tabularx}{\textwidth}{@{}l L@{}}
+\toprule
+Level & Coverage \\
+\midrule
+Unit (TQ-1) & TF-IDF, duration parsing, exact playlist constraints, quota and cache expiry \\
+Integration (TQ-2) & Provider paging and retry handling, OAuth and SQLite reservations \\
+System (TQ-3) & FR-1--FR-5 over MCP stdio, including the seed-to-playlist workflow \\
+Negative (TQ-4) & Invalid IDs, missing videos or tags, quota errors, rate limits and expired grants \\
+Security (TQ-9) & Approval spoofing, account changes, concurrent claims, token redaction and browser access \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Results.} At \code{e214c53}, 232 tests passed with 93\% overall coverage and 97\% core coverage. Fixture timings were 0.19~ms for metadata, 0.42~ms for video similarity, 9.27~ms for ranking 500 candidates and 18--24~ms for a three-hour playlist preview. These measure local work. The scheduled live job reported its YouTube step as skipped while dedicated consent was pending.
+
+\textbf{Regressions.} Integration review found that a full topic search displaced video-derived channels (DEF-001), channel renames distorted engagement (DEF-002), and a count shortfall incorrectly failed a duration constraint (DEF-003). The defect log links each fix to its test.
+
+\textbf{AI and human review.} All four workstreams used Codex and Claude Code. AI assisted with
+implementation, test generation, debugging and documentation. However, an AI-generated file edit
+silently failed, and an AI-drafted report confused performance targets with measured results.
+These were caught through diff inspection and evidence verification. The team validated generated
+code through fixtures, CI and teammate reviews. Human judgment was essential in interpreting
+requirements, approving architectural decisions, verifying implementation claims and accepting
+generated changes. Humans also handled Google OAuth consent, quota verification and playlist approval.
+
+% ---------------------------------------------------------------- 7
+\clearpage
+\section{Agent Skills and Second Brain}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Agent Skills: purpose, use and evaluation (\code{docs/testing/skill-evaluations.md})}
+\label{tab:skills}
+\begin{tabularx}{\textwidth}{@{}l L L L@{}}
+\toprule
+Skill & Purpose & How we used it & Evaluation \\
+\midrule
+\code{video-to-playlist} & Summarise a seed video, find similar, propose, confirm, create, analyse & Seed-to-playlist rehearsals in the Python MCP client and MCP Inspector & Pass, 26~Nov: unapproved create refused, one creation after approval, identical replay \\
+\code{local-check} & Build, lint, test, start the server, make a read-only call, report each step & Release rehearsal on the merged baseline & Pass, 27~Nov: all four steps, structured \code{quota\_status} \\
+\code{brain-ingest} & Add sourced, requirement-linked notes to the vault & Research on quota, OAuth, MCP contracts, similarity, date provenance & Pass: ten logged ingestions \\
+\code{brain-refine} & Move notes into PARA folders, fix links, update index and log & Distilled inbox notes (28~Nov); archived regression notes (4~Dec) & Pass: links validated in CI \\
+\code{brain-query} & Answer from the vault with cited notes & Traced FR-4 date sources for the demo & Pass, 27--28~Nov: cited note and ADR 0003 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The PARA vault holds 22 notes plus an index and a log. The quota note informed workflow reservations in ADR 0002. Date provenance informed the labelled dates in ADR 0003, and the similarity notes informed the scoring features in ADR 0004. Skills and ADRs cite distilled notes.
+
+% ---------------------------------------------------------------- 8
+\section{Submission deliverables}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Design (Submission 2) and testing (Submission 3) deliverables}
+\label{tab:deliv}
+\begin{tabularx}{\textwidth}{@{}l L L@{}}
+\toprule
+Required item & Location & Contents \\
+\midrule
+\multicolumn{3}{@{}l}{\textit{Submission 2: design}} \\
+Design doc with UML & \code{docs/design/architecture.md}, \code{docs/design/playlist.md} & Architecture, component flowchart, class diagram, sequence diagrams, ER diagram of proposals \\
+ADRs & \code{docs/adr/0001}--\code{0005} & Each cites at least one distilled note in \code{brain/resources/} \\
+Brain workflow skills & \code{skills/brain/brain-refine/}, \code{skills/brain/brain-query/} & Working \code{SKILL.md} files, evaluated in \code{docs/testing/skill-evaluations.md} \\
+\code{local-check} skill & \code{skills/local-check/SKILL.md} & Build, test, start server, read-only call, pass/fail report \\
+Updated vault & \code{brain/} & \code{index.md}, \code{log.md}, PARA notes; review note \code{brain/areas/stage-2-review.md} \\
+\midrule
+\multicolumn{3}{@{}l}{\textit{Submission 3: testing}} \\
+Automated test suite & \code{tests/} & Unit, integration, system (FR-1--FR-5), negative and security tests on fixtures \\
+Testing document & \code{docs/testing.md} & Test plan, test cases, execution results, timing and skill evaluations \\
+Product skill & \code{skills/video-to-playlist/SKILL.md} & Seed-to-playlist workflow with recorded test results \\
+Defect log & \code{docs/defects.md} & DEF-001--DEF-003 and follow-up issues with regression tests \\
+Traceability and review & \code{docs/traceability.md}, \code{brain/areas/stage-3-review.md} & Requirement-to-code-to-test matrix and Stage 3 review note \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------------------------------------------------------------- 9
+\clearpage
+\section{Team process and contributions}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Commit history on \code{main} at \code{8b6d7c6}, before this report revision. Member rows count non-merge commits.}
+\label{tab:team}
+\begin{tabularx}{\textwidth}{@{}l c L@{}}
+\toprule
+Member & Commits & Main contributions \\
+\midrule
+Sachin Singh Nain & 19 & YouTube provider, OAuth and keychain storage, quota ledger and cache, write consent, live acceptance checks, quota and security hardening, browser UI, SRS gap review and fixes (\#15--\#23) \\
+Rupavatia Ansh R & 14 & Repository skeleton, MCP server and playlist workflow (FR-5), team integration, Stage~3b two-client rehearsal, release-review regressions, Stage~4 closeout; reviewed most December PRs \\
+Vraj Vashi & 7 & Similarity engine (FR-1, FR-2), ADR 0004 and timing evidence, \code{brain-ingest} and \code{brain-refine} skills \\
+Utkarsh Rastogi & 5 & Recommendations and engagement (FR-3, FR-4), CI and the scheduled live-check workflow, \code{brain-query} runs, stage review notes \\
+\midrule
+Team subtotal & 45 & Non-merge commits credited to the four members \\
+Merge commits & 20 & Integrations counted in GitHub's commit history \\
+\textbf{Repository total} & \textbf{65} & All commits in the GitHub snapshot \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+All four workstreams used GitHub issues and pull requests to coordinate integration, track decisions and review changes. The team froze a shared contract in \code{schemas.py} so each track could develop against fixtures. PR~\#3 brought the initial work together under one author, so commit counts understate some contributions. Stage~3 identified gaps in early reviews, which issue~\#27 tracks.
+
+One decision was whether a language filter should drop videos without language metadata. In \href{https://github.com/AnshRupavatia/High16-YouTube-MCP-Server/issues/19}{issue~\#19}, the team kept unknown-language videos eligible, gave verified matches priority and flagged the distinction in the preview. A regression test covers that case.
+
+% ---------------------------------------------------------------- 10
+\section{Challenges, learnings and reflections}
+
+The main technical challenges were limited API data, scarce search quota and uncertain write outcomes. The provider boundary let four tracks work against fixtures. Regressions, diffs and teammate review helped the team catch problems that a passing demo alone missed.
+
+\textbf{Sachin.} Testing OAuth on a real account showed me how easy it is to miss a consent step or end up with an expired grant. Next time I'd test those recovery paths earlier.
+
+\textbf{Ansh.} Running the playlist flow in two MCP clients showed me why terminal approval was worth keeping separate. I also wanted to see the second call return the same playlist, because a double-click is easy.
+
+\textbf{Vraj.} A full page of topic results could crowd out every channel we found through similar videos. I learned to test how candidates get into the ranking as carefully as how we score them.
+
+\textbf{Utkarsh.} The hardest part of engagement was deciding what each date meant. I learned to label publish dates as a proxy and keep them separate from dates we actually had for subscriptions and playlist additions.
+
+% ---------------------------------------------------------------- 11
+\section{Limitations, future work and conclusion}
+
+The Windows read-only check and a live private preview passed. Live playlist creation, write-scope consent, live timings, and native macOS and Linux keychain checks still need evidence. Remaining release work includes category names (\#18), the quota stop (\#20), AI-session notes (\#24), SRS v1.1 (\#26), retrospective reviews (\#27) and the release tag (\#28).
+
+The project delivered explainable discovery and an approval-gated playlist workflow. Future extensions include multilingual tokenisation, embedding-based similarity and re-ranking after users remove a proposed item.
+
+\end{document}
