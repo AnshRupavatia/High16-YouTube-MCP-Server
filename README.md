@@ -108,7 +108,7 @@ uv sync --locked
 uv run python tests/team_fixture.py .venv/high16-demo.sqlite --web
 ```
 
-Open [http://127.0.0.1:8765](http://127.0.0.1:8765). Similar videos are loaded for the sample video. Use the sidebar to explore the other tools. Under **Playlist builder**, select **Preview playlist** and follow the displayed approval steps in a second terminal. The demo simulates playlist creation without a Google account.
+Open the link the terminal prints, such as `http://127.0.0.1:8765/#token=…`. The token authorizes that browser tab only; a new token is made each time the server starts, and requests without it are refused. Similar videos are loaded for the sample video. Use the sidebar to explore the other tools. Under **Playlist builder**, select **Preview playlist** and follow the displayed approval steps in a second terminal. The demo simulates playlist creation without a Google account.
 
 For a configured YouTube account, follow [Connect to YouTube](#connect-to-youtube) and then run `uv run youtube-mcp web` from the configured terminal. Playlist creation still requires terminal approval and Google write access. Both launchers accept `--port` if the default port is in use. Press Ctrl+C in the server terminal to stop the interface.
 
@@ -557,7 +557,7 @@ This is a `0.1.0` release candidate. See [Stage 4 closeout](docs/testing/stage4-
 - **Platforms:** Fixture CI runs on Windows and Ubuntu. Credential storage still needs native checks on macOS and Linux. Automated tests simulate those credential stores.
 - **YouTube data:** Watch history is unavailable. When the date a video was liked is unknown, engagement analysis uses its publish date and labels it clearly.
 - **Sampling:** Library reads are limited, so results may not cover a large account.
-- **Connection:** MCP clients connect over stdio. The optional browser interface listens on the local loopback address.
+- **Connection:** MCP clients connect over stdio. The optional browser interface listens on the local loopback address and requires the per-session token from the printed link.
 
 ## Documentation
 

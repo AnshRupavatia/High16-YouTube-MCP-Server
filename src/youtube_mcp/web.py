@@ -1,6 +1,7 @@
 """Serve the local browser interface and dispatch its tool requests."""
 
 import json
+import secrets
 from collections.abc import Callable
 from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -16,15 +17,17 @@ ASSETS = {
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
 }
 DEFAULT_PORT = 8765
+TOKEN_HEADER = "X-Session-Token"
 
 
 class BrowserHandler(BaseHTTPRequestHandler):
     timeout = 10
 
-    def __init__(self, *args, dispatch, tool_lock, settings):
+    def __init__(self, *args, dispatch, tool_lock, settings, token):
         self.dispatch = dispatch
         self.tool_lock = tool_lock
         self.settings = settings
+        self.token = token
         super().__init__(*args)
 
     @property
@@ -49,11 +52,22 @@ class BrowserHandler(BaseHTTPRequestHandler):
     def _json(self, result, status=200):
         self._send(json.dumps(result).encode(), "application/json; charset=utf-8", status)
 
+    def _authorized(self) -> bool:
+        """Require the per-session token that only the launching terminal printed (SRS 3.4)."""
+        supplied = self.headers.get(TOKEN_HEADER, "")
+        return secrets.compare_digest(supplied.encode(), self.token.encode())
+
+    def _unauthorized(self):
+        self._json({"summary": "Open the UI from the link printed in the terminal."}, 401)
+
     def do_GET(self):
         if self.headers.get("Host") != self.host:
             self._json({"summary": "Open the UI at its loopback address."}, 403)
         elif self.path == "/api/settings":
-            self._json(self.settings)
+            if self._authorized():
+                self._json(self.settings)
+            else:
+                self._unauthorized()
         elif self.path in ASSETS:
             filename, mime = ASSETS[self.path]
             self._send(files("youtube_mcp").joinpath("ui", filename).read_bytes(), mime)
@@ -64,6 +78,9 @@ class BrowserHandler(BaseHTTPRequestHandler):
         # Require requests from the actual local page, including for read tools that consume quota.
         if self.headers.get("Host") != self.host or self.headers.get("Origin") != f"http://{self.host}":
             self._json({"summary": "Use the local UI to run tools."}, 403)
+            return
+        if not self._authorized():
+            self._unauthorized()
             return
         if self.path != "/api/tool":
             self._json({"summary": "Page not found."}, 404)
@@ -89,12 +106,23 @@ class BrowserServer(ThreadingHTTPServer):
     daemon_threads = False
 
 
-def web_server(dispatch: Callable[[str, dict], dict], db_path: Path, port: int, *, demo: bool = False):
+def web_server(
+    dispatch: Callable[[str, dict], dict], db_path: Path, port: int, *,
+    demo: bool = False, token: str | None = None,
+):
+    token = token or secrets.token_urlsafe(32)
     handler = partial(
-        BrowserHandler, dispatch=dispatch, tool_lock=Lock(),
+        BrowserHandler, dispatch=dispatch, tool_lock=Lock(), token=token,
         settings={"demo": demo, "database": str(db_path.resolve())},
     )
-    return BrowserServer(("127.0.0.1", port), handler)
+    server = BrowserServer(("127.0.0.1", port), handler)
+    server.token = token
+    return server
+
+
+def launch_url(server: BrowserServer) -> str:
+    # The fragment is never sent to the server or in a Referer header; the page moves it to sessionStorage.
+    return f"http://127.0.0.1:{server.server_port}/#token={server.token}"
 
 
 def serve_web(dispatch: Callable[[str, dict], dict], db_path: Path, port: int, *, demo: bool = False):
@@ -105,5 +133,5 @@ def serve_web(dispatch: Callable[[str, dict], dict], db_path: Path, port: int, *
             "WEB_START_FAILED", "The local browser interface could not start.", "Try another --port.",
         ) from error
     with server:
-        print(f"Open http://127.0.0.1:{server.server_port} in your browser. Press Ctrl+C to stop.", flush=True)
+        print(f"Open {launch_url(server)} in your browser. Press Ctrl+C to stop.", flush=True)
         server.serve_forever()
