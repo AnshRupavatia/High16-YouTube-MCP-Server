@@ -77,6 +77,17 @@ let current = "videos";
 let settings;
 let busy = false;
 
+// The terminal prints a one-time link with #token=…; keep it out of the address bar and history.
+const sessionToken = (() => {
+  const supplied = new URLSearchParams(location.hash.slice(1)).get("token");
+  if (supplied) {
+    sessionStorage.setItem("high16-token", supplied);
+    history.replaceState(null, "", location.pathname + location.search);
+  }
+  return sessionStorage.getItem("high16-token") || "";
+})();
+const authHeaders = {"X-Session-Token": sessionToken};
+
 function node(tag, content, className) {
   const element = document.createElement(tag);
   if (content !== undefined) element.textContent = content;
@@ -329,7 +340,7 @@ function render(session) {
 async function callTool(tool, args = {}) {
   const response = await fetch("/api/tool", {
     method: "POST",
-    headers: {"Content-Type": "application/json"},
+    headers: {"Content-Type": "application/json", ...authHeaders},
     body: JSON.stringify({tool, arguments: args}),
   });
   return response.json();
@@ -397,7 +408,12 @@ for (const button of nav) {
 
 async function start() {
   try {
-    const response = await fetch("/api/settings");
+    const response = await fetch("/api/settings", {headers: authHeaders});
+    if (response.status === 401) {
+      $("mode").textContent = "Locked";
+      $("result-status").textContent = "Open the UI from the link printed in the terminal.";
+      return;
+    }
     if (!response.ok) throw new Error("Settings unavailable");
     settings = await response.json();
   } catch {
