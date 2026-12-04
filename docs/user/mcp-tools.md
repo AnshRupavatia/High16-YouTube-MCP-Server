@@ -18,7 +18,7 @@ Synthetic video and channel references above are for the combined fixture. The l
 
 ## Responses
 
-Successful MCP responses expose `structuredContent.summary` and `structuredContent.data`. Errors set `isError` and expose `structuredContent.error` with `code`, `message` and `recovery_hint`. Client code should inspect the playlist state even on a successful transport call. A result marked `writing`, `reconcile` or `stopped` can include incomplete work. Review the recorded outcome in those cases.
+Successful MCP responses expose `structuredContent.summary` and `structuredContent.data`. The summary is one plain-language sentence built from the result's counts, scores, durations and quota; it never repeats YouTube titles, descriptions, tags or channel names, which stay in `youtube_metadata`. Errors set `isError` and expose `structuredContent.error` with `code`, `message` and `recovery_hint`. Client code should inspect the playlist state even on a successful transport call. A result marked `writing`, `reconcile` or `stopped` can include incomplete work. Review the recorded outcome in those cases.
 
 Only `create_playlist` can write to YouTube. Preview the proposal and obtain explicit local approval through the separate terminal before calling it.
 

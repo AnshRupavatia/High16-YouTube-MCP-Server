@@ -268,12 +268,12 @@ A successful tool call returns `summary` and `data` in `structuredContent`:
 
 ```json
 {
-  "summary": "Read quota status.",
+  "summary": "9500 of 10000 quota units remain today; the budget resets at 2026-12-05T00:00:00-08:00.",
   "data": {}
 }
 ```
 
-The empty `data` object above is only an example. A failed call sets MCP's `isError` field and returns a structured error:
+The `data` object is shortened above. `summary` is one plain-language sentence built from the result, such as counts, top scores, durations and quota. It never repeats video titles, descriptions, tags or channel names; that YouTube text stays inside each result's `youtube_metadata`. A failed call sets MCP's `isError` field and returns a structured error:
 
 ```json
 {

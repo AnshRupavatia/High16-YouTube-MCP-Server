@@ -21,10 +21,12 @@ def test_stdio_analytics_tools(tmp_path):
             rec = await session.call_tool("recommend_videos", {"max_seconds": 800, "language": "en"})
             assert not rec.isError
             assert len(rec.structuredContent["data"]["recommendations"]) >= 1
+            assert "recommendation" in rec.structuredContent["summary"]
 
             eng = await session.call_tool("analyze_engagement", {"granularity": "month"})
             assert not eng.isError
             assert eng.structuredContent["data"]["provenance"]["watch_history_available"] is False
+            assert eng.structuredContent["summary"].startswith("Analyzed ")
 
             bad = await session.call_tool("analyze_engagement", {"period_a": "2025-01"})
             assert bad.isError
