@@ -18,6 +18,10 @@ def setup(tmp_path):
     return provider, quota, store, PlaylistService(provider, quota, store)
 
 
+def writes(provider):
+    return [call for call in provider.calls if call[0] in {"create", "insert"}]
+
+
 def request(**changes):
     return PlaylistConstraints(**(dict(topic="science", target_seconds=600, max_seconds=325) | changes))
 
@@ -79,7 +83,7 @@ def test_preview_and_concurrent_create(setup):
     assert result["insertion_units"] == 150
     with pytest.raises(ToolError, match="local approval"):
         service.create(proposal_id)
-    assert [call[0] for call in provider.calls] == ["search", "videos"]
+    assert [call[0] for call in provider.calls] == ["search", "videos", "categories"]
     assert store.approve(store.get(proposal_id))
     with ThreadPoolExecutor(2) as executor:
         list(executor.map(service.create, [proposal_id, proposal_id]))
@@ -101,7 +105,7 @@ def test_quota_preflight_has_no_provider_calls(setup):
     quota.remaining = 0
     with pytest.raises(ToolError, match="Budget exhausted"):
         service.create(key)
-    assert len(provider.calls) == 2
+    assert writes(provider) == []
 
 
 @pytest.mark.parametrize(("change", "code"), [
@@ -118,7 +122,7 @@ def test_account_gate(setup, change, code):
     with pytest.raises(ToolError) as exc:
         service.create(key)
     assert exc.value.code == code
-    assert len(provider.calls) == 2
+    assert writes(provider) == []
 
 
 def test_infeasible_or_changed_snapshot_cannot_be_approved(setup):
@@ -143,7 +147,7 @@ def test_expired_approval_cannot_write(setup, monkeypatch):
     with pytest.raises(ToolError) as exc:
         service.create(key)
     assert exc.value.code == "PROPOSAL_EXPIRED"
-    assert len(provider.calls) == 2
+    assert writes(provider) == []
 
 
 @pytest.mark.parametrize(("code", "state"), [

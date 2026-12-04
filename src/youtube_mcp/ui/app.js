@@ -312,7 +312,7 @@ function render(session) {
   } else if (current === "details") {
     const metadata = data.youtube_metadata;
     target.append(itemRow(data), panel("Video metadata",
-      metrics([["Category", data.category], ["Language", data.language], ["Published", data.published_at?.slice(0, 10)]]),
+      metrics([["Category", data.category_name || data.category], ["Language", data.language], ["Published", data.published_at?.slice(0, 10)]]),
       node("p", metadata.description || "No description available."),
     ));
   } else {

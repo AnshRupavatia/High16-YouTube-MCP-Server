@@ -3,6 +3,7 @@ from contextlib import nullcontext
 from time import time
 from uuid import uuid4
 
+from .categories import category_label, category_names
 from .playlist_selection import select_videos
 from .proposal_store import ProposalStore, StoredProposal
 from .provider import YouTubeDataProvider
@@ -33,6 +34,8 @@ def preview(proposal: PlaylistProposal) -> dict:
             "duration_seconds": video.duration_seconds,
             "running_total_seconds": total,
             "url": f"https://www.youtube.com/watch?v={video.id}",
+            "category": video.category,
+            "category_name": category_label(proposal.category_names, video.category),
             "language": video.language,
             "language_verified": video.language is not None,
         })
@@ -53,17 +56,21 @@ class PlaylistService:
 
     def propose(self, request: PlaylistConstraints) -> dict:
         cap = request.count or (20 if request.target_seconds else 10)
-        estimate = QuotaEstimate(searches=READ_ATTEMPTS, reads=READ_ATTEMPTS, inserts=1 + cap)
+        estimate = QuotaEstimate(searches=READ_ATTEMPTS, reads=2 * READ_ATTEMPTS, inserts=1 + cap)
         with self.quota.reserve(estimate):
             account = self.provider.account()
             found = self.provider.search_videos(request.topic, MAX_CANDIDATES)
             ids = list(dict.fromkeys([*request.seed_video_ids, *found]))[:MAX_CANDIDATES]
             by_id = {video.id: video for video in self.provider.videos(ids)} if ids else {}
+            names = category_names(self.provider) if by_id else {}
         candidates = [by_id[video_id] for video_id in ids if video_id in by_id]
         videos, failures = select_videos(candidates, request)
         proposal = PlaylistProposal(
             id=uuid4().hex, account_id=account.id, channel_id=account.channel_id,
             expires_at=int(time()) + 86400, constraints=request, videos=videos, failures=failures,
+            category_names={
+                video.category: names[video.category] for video in videos if video.category in names
+            },
         )
         self.store.save(proposal)
         result = preview(proposal)
@@ -158,6 +165,8 @@ class PlaylistService:
             "analysis": {
                 "duration_seconds": sum(v.duration_seconds for v in videos),
                 "channels": dict(Counter(v.channel_id for v in videos)),
-                "categories": dict(Counter(v.category or "unknown" for v in videos)),
+                "categories": dict(Counter(
+                    category_label(saved.proposal.category_names, v.category) or "unknown" for v in videos
+                )),
             },
         }
