@@ -167,11 +167,13 @@ def test_run_cli_serves_redacted_status_over_stdio(tmp_path):
             status = await session.call_tool("auth_status", {})
             assert not status.isError
             assert status.structuredContent["data"]["stored_credentials"] is False
+            assert status.structuredContent["summary"] == "Not signed in. Run youtube-mcp login."
             proposal = await session.call_tool("propose_playlist", {"topic": "fixture", "max_seconds": 30})
             assert proposal.isError
             assert proposal.structuredContent["error"]["code"] == "REAUTH_REQUIRED"
             quota = await session.call_tool("quota_status", {})
             assert quota.structuredContent["data"]["used"]["course_units"] == 0
+            assert quota.structuredContent["summary"].startswith("9500 of 10000 quota units remain today")
 
     asyncio.run(exercise())
 

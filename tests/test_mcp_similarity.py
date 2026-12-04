@@ -24,14 +24,18 @@ def test_stdio_similarity_tools(tmp_path):
             assert not details.isError
             assert details.structuredContent["data"]["video_id"] == SRC_VIDEO.id
             assert "metadata" in details.structuredContent["data"]["metadata_only_notice"].lower()
+            assert details.structuredContent["summary"].startswith(f"Video {SRC_VIDEO.id}: ")
+            assert SRC_VIDEO.title not in details.structuredContent["summary"]
 
             sim_vids = await session.call_tool("find_similar_videos", {"video": f"https://youtu.be/{SRC_VIDEO.id}"})
             assert not sim_vids.isError
             assert len(sim_vids.structuredContent["data"]["results"]) >= 1
+            assert "similar video" in sim_vids.structuredContent["summary"]
 
             sim_chs = await session.call_tool("find_similar_channels", {"channel": CH_SOURCE.handle})
             assert not sim_chs.isError
             assert len(sim_chs.structuredContent["data"]["results"]) >= 1
+            assert "similar channel" in sim_chs.structuredContent["summary"]
 
             bad = await session.call_tool("find_similar_videos", {"video": "invalid"})
             assert bad.isError

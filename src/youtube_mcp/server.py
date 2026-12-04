@@ -15,6 +15,7 @@ from pydantic import BaseModel, StringConstraints, ValidationError
 
 from .playlists import PlaylistService
 from .schemas import Model, PlaylistConstraints, ToolError
+from .summaries import summarize
 
 LOG = logging.getLogger(__name__)
 ProposalId = Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{32}$")]
@@ -73,20 +74,7 @@ def tool_dispatcher(
                 raise ToolError("INVALID_INPUT", "The arguments do not match the schema.",
                                 "Check the required fields and limits.") from None
             data = tool.call(payload)
-            summary = {
-                "writing": "Creation is in progress or was interrupted. Check YouTube before retrying.",
-                "reconcile": "A remote write has an unknown outcome. Check YouTube before retrying.",
-                "stopped": "Creation stopped. Review the recorded item outcomes.",
-            }.get(data.get("state"), tool.description)
-            if name == "propose_playlist":
-                summary = (
-                    "The preview does not satisfy all constraints."
-                    if data["failed_constraints"]
-                    else f"Preview totals {data['total_seconds']} seconds. Review it before approving."
-                )
-            elif name == "create_playlist" and data.get("state") == "complete":
-                summary = "Playlist creation finished. Check item outcomes for any failures."
-            result = {"summary": summary, "data": data}
+            result = {"summary": summarize(name, data, tool.description), "data": data}
         except ToolError as error:
             status = error.code
             result = {"summary": str(error), "error": error.as_dict()}
