@@ -87,6 +87,8 @@ class PlaylistProposal(Model):
     constraints: PlaylistConstraints
     videos: tuple[Video, ...]
     failures: tuple[str, ...]
+    # Saved with the proposal so approval covers them and replays need no API call.
+    category_names: dict[str, str] = Field(default_factory=dict)
 
 
 class QuotaEstimate(Model):

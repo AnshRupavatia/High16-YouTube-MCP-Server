@@ -23,6 +23,9 @@ VIDEO_ID = "00000000001"
 DATE = "2026-01-02T00:00:00Z"
 
 
+CATEGORIES = {"items": [{"id": "27", "snippet": {"title": "Education"}}]}
+
+
 def video_record(video_id=VIDEO_ID):
     return {
         "id": video_id,
@@ -343,20 +346,24 @@ def test_playlist_proposal_preflight_includes_retries_and_inserts(adapter):
 
 def test_playlist_preview_can_spend_its_reserved_read_retries(adapter):
     def handler(request):
-        if len(requests) in {1, 3}:
+        if len(requests) in {1, 3, 5}:
             return httpx.Response(503)
         if request.url.path.endswith("/search"):
             return httpx.Response(200, json={"items": [{"id": {"videoId": VIDEO_ID}}]})
+        if request.url.path.endswith("/videoCategories"):
+            return httpx.Response(200, json=CATEGORIES)
         return httpx.Response(200, json={"items": [video_record()]})
 
-    provider, requests, waits = adapter(handler, daily=QuotaCost(302, 2, 102))
+    # Exactly the preview's reservation: 2 searches, 2 video reads and 2 category reads, plus 2 inserts.
+    provider, requests, waits = adapter(handler, daily=QuotaCost(304, 2, 104))
     quota = provider.quota
     service = PlaylistService(provider, quota, ProposalStore(quota.storage.path))
     preview = service.propose(PlaylistConstraints(topic="synthetic", max_seconds=4000, count=1))
     assert preview["insertion_units"] == 100
-    assert [request.method for request in requests] == ["GET"] * 4
-    assert waits == [0.25, 0.25]
-    assert quota.status()["used"] == {"course_units": 202, "search_calls": 2, "general_units": 2}
+    assert preview["videos"][0]["category_name"] == "Education"
+    assert [request.method for request in requests] == ["GET"] * 6
+    assert waits == [0.25, 0.25, 0.25]
+    assert quota.status()["used"] == {"course_units": 204, "search_calls": 2, "general_units": 4}
     assert quota.status()["remaining"]["course_units"] == 100
 
 
@@ -368,10 +375,12 @@ def test_playlist_write_rechecks_budget_before_committing_claim(adapter):
             return httpx.Response(200, json={"id": "PLfixture"})
         if path.endswith("/search"):
             return httpx.Response(200, json={"items": [{"id": {"videoId": VIDEO_ID}}]})
+        if path.endswith("/videoCategories"):
+            return httpx.Response(200, json=CATEGORIES)
         return httpx.Response(200, json={"items": [video_record()]})
 
     provider, requests, _ = adapter(
-        handler, identity=Account("fixture", CHANNEL_ID, True), daily=QuotaCost(302, 2, 102),
+        handler, identity=Account("fixture", CHANNEL_ID, True), daily=QuotaCost(304, 2, 104),
     )
     quota = provider.quota
     store = ProposalStore(quota.storage.path)
@@ -384,11 +393,13 @@ def test_playlist_write_rechecks_budget_before_committing_claim(adapter):
             service.create(proposal_id)
         assert exc.value.code == "QUOTA_BUDGET_EXCEEDED"
         assert store.get(proposal_id).state == "pending"
-        assert len(requests) == 2
-    assert service.create(proposal_id)["state"] == "complete"
-    assert service.create(proposal_id)["state"] == "complete"
-    assert [request.method for request in requests] == ["GET", "GET", "POST", "POST"]
-    assert quota.status()["used"] == {"course_units": 201, "search_calls": 1, "general_units": 101}
+        assert len(requests) == 3
+    created = service.create(proposal_id)
+    assert created["state"] == "complete"
+    assert created["analysis"]["categories"] == {"Education": 1}
+    assert service.create(proposal_id) == created
+    assert [request.method for request in requests] == ["GET", "GET", "GET", "POST", "POST"]
+    assert quota.status()["used"] == {"course_units": 202, "search_calls": 1, "general_units": 102}
 
 
 def test_account_switch_before_write_leaves_approved_proposal_pending(adapter):
@@ -411,7 +422,7 @@ def test_account_switch_before_write_leaves_approved_proposal_pending(adapter):
         service.create(proposal_id)
     assert exc.value.code == "ACCOUNT_CHANGED"
     assert store.get(proposal_id).state == "pending"
-    assert len(requests) == 2
+    assert len(requests) == 3  # Search, video details and category names; no write.
 
 
 def test_quota_exceeded_stops_further_calls_until_reset(adapter):

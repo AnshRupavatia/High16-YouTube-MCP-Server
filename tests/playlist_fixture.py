@@ -32,6 +32,10 @@ class FixtureProvider:
         self.calls.append(("videos", ids))
         return [v for v in self.items if v.id in ids]
 
+    def category_names(self, region):
+        self.calls.append(("categories", region))
+        return {"27": "Education"}
+
     def create_playlist(self, title, visibility):
         self.calls.append(("create", title, visibility))
         if self.playlist_error:

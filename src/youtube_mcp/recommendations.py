@@ -12,6 +12,7 @@ from typing import Annotated
 
 from pydantic import Field
 
+from .categories import category_label, category_names
 from .provider import LIBRARY_READS, MAX_UPLOAD_READS
 from .quota import READ_ATTEMPTS
 from .schemas import (
@@ -124,7 +125,8 @@ def default_profile_scorer(video: Video, profile: dict, topic: str | None = None
     category_score = 0.0
     if video.category and video.category in profile["category_counts"]:
         category_score = 0.2
-        reasons.append(f"preferred category ({video.category})")
+        label = category_label(profile.get("category_names", {}), video.category)
+        reasons.append(f"preferred category ({label})")
 
     channel_score = 0.0
     if video.channel_id in profile["channel_counts"]:
@@ -161,7 +163,7 @@ class RecommendationService:
     def recommend(self, args: RecommendArgs) -> dict:
         estimate = QuotaEstimate(
             searches=READ_ATTEMPTS,
-            reads=LIBRARY_READS + READ_ATTEMPTS + self.SUBSCRIPTION_SAMPLE_LIMIT * MAX_UPLOAD_READS,
+            reads=LIBRARY_READS + 2 * READ_ATTEMPTS + self.SUBSCRIPTION_SAMPLE_LIMIT * MAX_UPLOAD_READS,
         )
         with self.quota.reserve(estimate) if self.quota is not None else nullcontext():
             return self._recommend(args)
@@ -177,13 +179,18 @@ class RecommendationService:
 
         library = self.provider.library()
         profile = build_user_profile(library)
+        names = category_names(self.provider)
+        profile["category_names"] = names
+        preferred = sorted(profile["category_counts"])
+        preferred_names = [category_label(names, category) for category in preferred]
 
         if profile["sparse_profile"] and not args.topic:
             return {
                 "recommendations": [],
                 "profile_summary": {
                     "top_terms": profile["top_terms"],
-                    "preferred_categories": sorted(profile["category_counts"]),
+                    "preferred_categories": preferred,
+                    "preferred_category_names": preferred_names,
                     "typical_duration_seconds": profile["typical_duration_seconds"],
                     "sparse_profile": True,
                     "truncated": library.truncated,
@@ -247,6 +254,7 @@ class RecommendationService:
                     "duration_seconds": video.duration_seconds,
                     "language": video.language,
                     "category": video.category,
+                    "category_name": category_label(names, video.category),
                     "url": _video_url(video.id),
                     "score": score,
                     "reasons": reasons,
@@ -255,7 +263,8 @@ class RecommendationService:
             ],
             "profile_summary": {
                 "top_terms": profile["top_terms"],
-                "preferred_categories": sorted(profile["category_counts"]),
+                "preferred_categories": preferred,
+                "preferred_category_names": preferred_names,
                 "typical_duration_seconds": profile["typical_duration_seconds"],
                 "sparse_profile": profile["sparse_profile"],
                 "truncated": library.truncated,

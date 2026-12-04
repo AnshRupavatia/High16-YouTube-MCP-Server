@@ -14,6 +14,7 @@ from urllib.parse import ParseResult, parse_qs, urlparse
 
 from pydantic import Field, StringConstraints
 
+from .categories import category_label, category_names
 from .provider import MAX_UPLOAD_READS
 from .quota import READ_ATTEMPTS
 from .schemas import (
@@ -288,7 +289,8 @@ def make_recommendation_scorer(
 
         category_match = 1.0 if (video.category and video.category in profile.get("category_counts", {})) else 0.0
         if category_match:
-            reasons.append(f"preferred category ({video.category})")
+            label = category_label(profile.get("category_names", {}), video.category)
+            reasons.append(f"preferred category ({label})")
 
         channel_match = 1.0 if video.channel_id in profile.get("channel_counts", {}) else 0.0
         if channel_match:
@@ -467,14 +469,16 @@ class SimilarityService:
     def get_video_details(self, args: GetVideoDetailsArgs) -> dict:
         """Fetch normalized metadata for a single video (FR-1.1, FR-1.2, FR-1.6, NFR-9)."""
         video_id = normalize_video_id(args.video)
-        with self._reserve(QuotaEstimate(reads=READ_ATTEMPTS)):
+        with self._reserve(QuotaEstimate(reads=2 * READ_ATTEMPTS)):
             video = self._fetch_available_video(video_id)
+            names = category_names(self.provider)
         return {
             "video_id": video.id,
             "channel_id": video.channel_id,
             "duration_seconds": video.duration_seconds,
             "language": video.language,
             "category": video.category,
+            "category_name": category_label(names, video.category),
             "published_at": video.published_at,
             "url": _video_url(video.id),
             "youtube_metadata": {
@@ -489,7 +493,7 @@ class SimilarityService:
     def find_similar_videos(self, args: SimilarVideosArgs) -> dict:
         """Find and rank similar videos from keyword searches and source channel uploads (FR-1)."""
         video_id = normalize_video_id(args.video)
-        estimate = QuotaEstimate(searches=READ_ATTEMPTS, reads=3 * READ_ATTEMPTS + MAX_UPLOAD_READS)
+        estimate = QuotaEstimate(searches=READ_ATTEMPTS, reads=4 * READ_ATTEMPTS + MAX_UPLOAD_READS)
         with self._reserve(estimate):
             return self._similar_videos(args, video_id)
 
@@ -512,6 +516,7 @@ class SimilarityService:
 
         ranked = score_video_candidates(source, list(candidates_by_id.values()), weights=args.weights)
         selected = ranked[: args.max_results]
+        names = category_names(self.provider)
         return {
             "source_video_id": source.id,
             "used_tags_fallback": len(source.tags) == 0,
@@ -522,6 +527,7 @@ class SimilarityService:
                     "duration_seconds": item.duration_seconds,
                     "language": item.language,
                     "category": item.category,
+                    "category_name": category_label(names, item.category),
                     "url": _video_url(item.id),
                     "score": breakdown["total"],
                     "score_breakdown": breakdown,

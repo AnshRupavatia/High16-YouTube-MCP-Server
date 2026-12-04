@@ -9,7 +9,9 @@ from typing import Annotated, Literal
 
 from pydantic import StringConstraints, model_validator
 
+from .categories import category_label, category_names
 from .provider import LIBRARY_READS, MAX_UPLOAD_READS
+from .quota import READ_ATTEMPTS
 from .schemas import (
     LibraryEntry,
     Model,
@@ -78,6 +80,15 @@ def _ranked_shares(counts: Counter[str], denominator: int, limit: int = 10) -> l
     ]
 
 
+def _ranked_categories(counts: Counter[str], denominator: int, names: dict[str, str]) -> list[dict]:
+    """Rank categories by ID, with the readable name alongside, as channels are (FR-4.1)."""
+    return [
+        {"category_id": row["name"], "name": category_label(names, row["name"]),
+         "count": row["count"], "share": row["share"]}
+        for row in _ranked_shares(counts, denominator)
+    ]
+
+
 def _ranked_channels(videos: list[Video], subscriptions: tuple[Subscription, ...] = ()) -> list[dict]:
     names = {video.channel_id: video.channel_title for video in videos if video.channel_title}
     names.update({sub.channel.id: sub.channel.title for sub in subscriptions if sub.channel.title})
@@ -117,6 +128,7 @@ def _summarize_period(
     library: UserLibrary,
     period: str,
     granularity: Literal["month", "quarter"],
+    names: dict[str, str],
 ) -> dict:
     videos: dict[str, Video] = {}
 
@@ -141,17 +153,17 @@ def _summarize_period(
         "video_count": len(unique_videos),
         "subscription_count": len(subscriptions),
         "top_channels": _ranked_channels(unique_videos, subscriptions),
-        "top_categories": _ranked_shares(category_counts, sum(category_counts.values())),
+        "top_categories": _ranked_categories(category_counts, sum(category_counts.values()), names),
         "duration": _duration_stats(unique_videos),
     }
 
 
-def _source_breakdown(videos: list[Video]) -> dict:
+def _source_breakdown(videos: list[Video], names: dict[str, str]) -> dict:
     categories = Counter(v.category for v in videos if v.category)
     return {
         "video_count": len(videos),
         "top_channels": _ranked_channels(videos),
-        "top_categories": _ranked_shares(categories, len(videos)),
+        "top_categories": _ranked_categories(categories, len(videos), names),
         "duration": _duration_stats(videos),
     }
 
@@ -167,7 +179,9 @@ class EngagementService:
         self.quota = quota
 
     def analyze(self, args: EngagementArgs) -> dict:
-        estimate = QuotaEstimate(reads=LIBRARY_READS + self.SUBSCRIPTION_CHANNEL_SAMPLE_LIMIT * MAX_UPLOAD_READS)
+        estimate = QuotaEstimate(
+            reads=LIBRARY_READS + READ_ATTEMPTS + self.SUBSCRIPTION_CHANNEL_SAMPLE_LIMIT * MAX_UPLOAD_READS,
+        )
         with self.quota.reserve(estimate) if self.quota is not None else nullcontext():
             return self._analyze(args)
 
@@ -181,6 +195,7 @@ class EngagementService:
             )
 
         library = self.provider.library()
+        names = category_names(self.provider)
         liked_videos = _dedupe_videos(library.likes)
         playlist_videos = _dedupe_videos(library.playlist_items)
         unique_videos = _dedupe_videos((*library.likes, *library.playlist_items))
@@ -222,8 +237,8 @@ class EngagementService:
         if args.period_a and args.period_b:
             gran_a: Literal["month", "quarter"] = "quarter" if "Q" in args.period_a else "month"
             gran_b: Literal["month", "quarter"] = "quarter" if "Q" in args.period_b else "month"
-            sum_a = _summarize_period(library, args.period_a, gran_a)
-            sum_b = _summarize_period(library, args.period_b, gran_b)
+            sum_a = _summarize_period(library, args.period_a, gran_a, names)
+            sum_b = _summarize_period(library, args.period_b, gran_b, names)
             ch_a = {item["channel_id"]: item["name"] for item in sum_a["top_channels"]}
             ch_b = {item["channel_id"]: item["name"] for item in sum_b["top_channels"]}
             cat_a = {item["name"]: item["count"] for item in sum_a["top_categories"]}
@@ -262,17 +277,17 @@ class EngagementService:
                 "subscription_uploads_sampled": len(sampled_sub_uploads),
             },
             "sources": {
-                "likes": _source_breakdown(liked_videos),
-                "playlist_items": _source_breakdown(playlist_videos),
+                "likes": _source_breakdown(liked_videos, names),
+                "playlist_items": _source_breakdown(playlist_videos, names),
                 "subscriptions": {
                     "subscribed_channel_count": len(library.subscriptions),
                     "sampled_uploads_count": len(sampled_sub_uploads),
-                    "top_categories": _ranked_shares(sub_cat_counts, len(sampled_sub_uploads)),
+                    "top_categories": _ranked_categories(sub_cat_counts, len(sampled_sub_uploads), names),
                     "duration": _duration_stats(sampled_sub_uploads),
                 },
             },
             "top_channels": _ranked_channels(unique_videos, library.subscriptions),
-            "top_categories": _ranked_shares(category_counts, len(unique_videos)),
+            "top_categories": _ranked_categories(category_counts, len(unique_videos), names),
             "duration_preferences": _duration_stats(unique_videos),
             "trends": {
                 "granularity": args.granularity,
