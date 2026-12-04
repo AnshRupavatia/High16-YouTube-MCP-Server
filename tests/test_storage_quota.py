@@ -106,3 +106,33 @@ def test_reservation_failure_rolls_back_claim(tmp_path):
             pytest.fail("Unexpected reservation")
     with storage.transaction() as db:
         assert db.execute("SELECT claimed FROM fixture_claim").fetchone() == (0,)
+
+
+def test_quota_log_records_a_timestamp_per_call(tmp_path):
+    """FR-7.1 and Appendix B.2: each logged call has its method, cost and time (#21)."""
+    now = 1_790_000_000.5
+    quota = QuotaLedger(Storage(tmp_path / "state.sqlite"), clock=lambda: now)
+    quota.debit("search.list")
+    now += 2
+    quota.debit("playlists.insert")
+    with closing(sqlite3.connect(quota.storage.path)) as db:
+        rows = db.execute(
+            "SELECT method, course_units, created_at FROM quota_attempts ORDER BY created_at"
+        ).fetchall()
+    assert rows == [("search.list", 100, 1_790_000_000.5), ("playlists.insert", 50, 1_790_000_002.5)]
+
+
+def test_existing_quota_log_is_migrated(tmp_path):
+    path = tmp_path / "old.sqlite"
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("""CREATE TABLE quota_attempts (
+            day TEXT NOT NULL, method TEXT NOT NULL, course_units INTEGER NOT NULL,
+            search_calls INTEGER NOT NULL, general_units INTEGER NOT NULL)""")
+        db.execute("INSERT INTO quota_attempts VALUES ('2026-12-01', 'videos.list', 1, 0, 1)")
+    quota = QuotaLedger(Storage(path), clock=lambda: 1.0)
+    Storage(path)  # A second open must not try to add the column again.
+    quota.debit("videos.list")
+    with closing(sqlite3.connect(path)) as db:
+        assert db.execute("SELECT method, created_at FROM quota_attempts ORDER BY rowid").fetchall() == [
+            ("videos.list", None), ("videos.list", 1.0),
+        ]
