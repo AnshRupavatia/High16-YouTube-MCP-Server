@@ -9,6 +9,7 @@ The server is written in Python, communicates over stdio, and uses the official 
 - [Features](#features)
 - [How it works](#how-it-works)
 - [Quick start](#quick-start)
+- [Open the browser UI](#open-the-browser-ui)
 - [Try the offline demo](#try-the-offline-demo)
 - [Connect to YouTube](#connect-to-youtube)
 - [Connect an MCP client](#connect-an-mcp-client)
@@ -74,7 +75,7 @@ See the [architecture](docs/design/architecture.md) and [playlist design](docs/d
 - Git
 - Python 3.11 or newer
 - [uv](https://docs.astral.sh/uv/)
-- An MCP client for interactive use
+- A web browser or an MCP client for interactive use
 - For live YouTube access: a Google account, a Google Cloud project and a supported credential store
 
 CI runs on Windows and Ubuntu with Python 3.12. Native credential storage has been checked on Windows. See [Status and limitations](#status-and-limitations) for macOS and Linux.
@@ -97,6 +98,19 @@ uv run python -m pytest
 ```
 
 The tests use synthetic data and do not call YouTube.
+
+## Open the browser UI
+
+Run these commands from the repository root to try the interface with sample data:
+
+```console
+uv sync --locked
+uv run python tests/team_fixture.py .venv/high16-demo.sqlite --web
+```
+
+Open [http://127.0.0.1:8765](http://127.0.0.1:8765). Similar videos are loaded for the sample video. Use the sidebar to explore the other tools. Under **Playlist builder**, select **Preview playlist** and follow the displayed approval steps in a second terminal. The demo simulates playlist creation without a Google account.
+
+For a configured YouTube account, follow [Connect to YouTube](#connect-to-youtube) and then run `uv run youtube-mcp web` from the configured terminal. Playlist creation still requires terminal approval and Google write access. Both launchers accept `--port` if the default port is in use. Press Ctrl+C in the server terminal to stop the interface.
 
 ## Try the offline demo
 
@@ -365,6 +379,7 @@ Run these commands from the repository root with `uv run`:
 | `youtube-mcp status` | Show redacted sign-in details and quota usage. |
 | `youtube-mcp live-check` | Check the saved login and channel with at most two YouTube read attempts. |
 | `youtube-mcp run --skills-dir PATH` | Start the MCP server. The default skills path is `skills`. |
+| `youtube-mcp web --port 8765` | Start the local browser interface. |
 | `youtube-mcp authorize-write PROPOSAL_ID` | Grant write access for playlist creation after approving a proposal. |
 | `youtube-mcp logout` | Try to revoke Google access, then delete the account's local data. |
 | `python -m youtube_mcp.approval --db PATH PROPOSAL_ID` | Review and approve a playlist proposal. |
@@ -542,7 +557,7 @@ This is a `0.1.0` release candidate. See [Stage 4 closeout](docs/testing/stage4-
 - **Platforms:** Fixture CI runs on Windows and Ubuntu. Credential storage still needs native checks on macOS and Linux. Automated tests simulate those credential stores.
 - **YouTube data:** Watch history is unavailable. When the date a video was liked is unknown, engagement analysis uses its publish date and labels it clearly.
 - **Sampling:** Library reads are limited, so results may not cover a large account.
-- **Connection:** The server supports local MCP connections over stdio. It does not provide a web interface or an HTTP server.
+- **Connection:** MCP clients connect over stdio. The optional browser interface listens on the local loopback address.
 
 ## Documentation
 
