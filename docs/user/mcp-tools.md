@@ -1,6 +1,6 @@
 # MCP tool and resource reference
 
-Connect over stdio using the [user guide](playlist.md). Call `tools/list` for the authoritative JSON input schema for each tool, including optional weights, defaults, accepted fields and limits. Use integers for durations and counts. Unknown fields are rejected.
+Connect over stdio using the [user guide](playlist.md). Call `tools/list` for the authoritative JSON input schema for each tool, including optional weights, defaults, accepted fields and limits. Use integers for durations and counts. Unknown fields are rejected. The [generated input schemas](mcp-schemas.json) are available offline. Regenerate them with `uv run python scripts/generate_mcp_schemas.py`. The table describes tool-specific results, and the response section describes the common envelope.
 
 | Tool | Example arguments | Main result |
 | --- | --- | --- |

@@ -7,12 +7,12 @@ Entry point to the team's second brain.
   - [[playlist-approval-research]]
   - [[scheduled-probe-identity]]
   - [[scheduled-probe-budget]]
-  - [[candidate-source-limit]]
-  - [[engagement-stable-channel-identity]]
-  - [[proposal-independent-constraints]]
 - projects/ : active deadlines
+  - [[design-testing-submission]]
 - areas/ : ongoing responsibilities
   - [[stage-reviews]]
+  - [[stage-2-review]]
+  - [[stage-3-review]]
 - resources/ : reference material
   - [[second-brain-method]]
   - [[mcp-tool-contracts]]
@@ -25,4 +25,7 @@ Entry point to the team's second brain.
   - [[similarity-techniques]]
   - [[channel-features]]
   - [[skills-and-second-brain-workflow]]
-- archive/ : inactive
+- archive/ : completed research and regression notes
+  - [[candidate-source-limit]]
+  - [[engagement-stable-channel-identity]]
+  - [[proposal-independent-constraints]]

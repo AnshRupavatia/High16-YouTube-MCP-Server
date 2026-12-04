@@ -1,6 +1,7 @@
 ---
 title: User profile model for recommendations
 requirements: [FR-3.1, FR-3.2, FR-3.3, FR-3.4, FR-3.5, FR-3.6]
+status: distilled
 ---
 
 Recommendations (`recommend_videos`) require an authenticated account (`REAUTH_REQUIRED` before any YouTube call if missing or unrecoverable).

@@ -6,6 +6,7 @@ The server is written in Python, communicates over stdio, and uses the official 
 
 ## Contents
 
+- [Course submissions](#course-submissions)
 - [Features](#features)
 - [How it works](#how-it-works)
 - [Quick start](#quick-start)
@@ -25,6 +26,16 @@ The server is written in Python, communicates over stdio, and uses the official 
 - [Documentation](#documentation)
 - [Contributing](#contributing)
 - [Team](#team)
+
+## Course submissions
+
+| Required material | Repository location |
+| --- | --- |
+| **Submission 2 · Design** | [Architecture and UML](docs/design/architecture.md), [playlist design and sequence diagram](docs/design/playlist.md), [design decisions](docs/adr/) |
+| Second Brain and local checks | [brain-refine](skills/brain/brain-refine/SKILL.md), [brain-query](skills/brain/brain-query/SKILL.md), [local-check](skills/local-check/SKILL.md) |
+| Design vault evidence | [Vault index](brain/index.md), [activity log](brain/log.md), [Stage 2 review](brain/areas/stage-2-review.md) |
+| **Submission 3 · Testing** | [Automated tests](tests/), [test plan, execution and skill results](docs/testing.md), [video-to-playlist](skills/video-to-playlist/SKILL.md) |
+| Testing records | [Defect log](docs/defects.md), [requirements traceability](docs/traceability.md), [Stage 3 review](brain/areas/stage-3-review.md) |
 
 ## Features
 
@@ -566,8 +577,8 @@ This is a `0.1.0` release candidate. See [Stage 4 closeout](docs/testing/stage4-
 | Setup and playlists | [User and developer guide](docs/user/playlist.md) |
 | MCP tools | [Tool and resource reference](docs/user/mcp-tools.md) |
 | System design | [Architecture](docs/design/architecture.md) · [Playlist design](docs/design/playlist.md) |
-| Design decisions | [Playlist approval](docs/adr/0001-playlist-approval.md) · [Provider, sign-in and quota](docs/adr/0002-provider-auth-quota.md) · [Analytics dates](docs/adr/0003-analytics-date-provenance.md) · [Similarity scoring](docs/adr/0004-similarity-scoring.md) |
-| Testing | [Test and CI guide](docs/testing/test-and-ci-guide.md) · [Skill evaluations](docs/testing/skill-evaluations.md) · [Defect log](docs/testing/defect-log.md) |
+| Design decisions | [Playlist approval](docs/adr/0001-playlist-approval.md) · [Provider, sign-in and quota](docs/adr/0002-provider-auth-quota.md) · [Analytics dates](docs/adr/0003-analytics-date-provenance.md) · [Similarity scoring](docs/adr/0004-similarity-scoring.md) · [Browser UI](docs/adr/0005-local-browser-ui.md) |
+| Testing | [Test plan and evidence](docs/testing.md) · [Test and CI guide](docs/testing/test-and-ci-guide.md) · [Skill evaluations](docs/testing/skill-evaluations.md) · [Defect log](docs/defects.md) |
 | Acceptance evidence | [Provider, sign-in and quota](docs/testing/sachin-acceptance.md) · [Similarity](docs/testing/vraj-similarity-evidence.md) · [Playlists](docs/testing/ansh-stage3b.md) |
 | Demo | [Recommendations and engagement](docs/testing/utkarsh-stage4-demo.md) |
 | Requirements | [SRS](docs/TEAM_High_16_SRS.docx) · [Traceability](docs/traceability.md) |

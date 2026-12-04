@@ -1,6 +1,7 @@
 ---
 title: YouTube quota and API cache
 requirements: [FR-7, FR-5.6, NFR-4, TQ-6]
+status: distilled
 ---
 
 Keep the course budget separate from Google's project quota. The course counts 100 units per search, 1 per other read, and 50 per playlist or item insert. Google counts searches in a separate bucket. Preflight includes bounded retries. Charge each attempt before transport, stop on quota and rate-limit errors, and reconcile uncertain writes.

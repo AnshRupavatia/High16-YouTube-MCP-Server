@@ -12,11 +12,14 @@ The server is structured as a Python 3.11+ stdio MCP server with pure domain ser
 flowchart LR
     Client["MCP Client (AI Host / Inspector)"]
     Terminal["Local User Terminal"]
+    Browser["Local Browser (optional)"]
 
     subgraph Transport["MCP Transport & CLI (cli.py, server.py)"]
         MCP["build_server / stdio_server\n9 Tools + 2 Resources"]
         CLI["youtube-mcp CLI\nlogin, logout, status, run,\nauthorize-write, live-check"]
         ApprovalCLI["youtube_mcp.approval\nLocal Proposal Confirmation"]
+        Web["Browser server (web.py)"]
+        Dispatch["Shared tool registry and dispatcher"]
     end
 
     subgraph Services["Domain Services"]
@@ -44,12 +47,15 @@ flowchart LR
     Terminal -->|OAuth / Status| CLI
     Terminal -->|Explicit Approve/Decline| ApprovalCLI
 
-    MCP --> Sim
-    MCP --> Rec
-    MCP --> Eng
-    MCP --> Play
-    MCP --> Auth
-    MCP --> Quota
+    Browser -->|Loopback HTTP| Web
+    Web --> Dispatch
+    MCP --> Dispatch
+    Dispatch --> Sim
+    Dispatch --> Rec
+    Dispatch --> Eng
+    Dispatch --> Play
+    Dispatch --> Auth
+    Dispatch --> Quota
 
     Sim -->|Shared scorer| Rec
     Sim --> Prov
@@ -231,3 +237,4 @@ sequenceDiagram
 - **Untrusted metadata isolation (`NFR-9`):** Video and channel titles, descriptions, and tags are returned inside `youtube_metadata` data fields and tokenized only for TF-IDF scoring; they are never interpreted as tool instructions or approval signals.
 - **Write gating (`NFR-6`, `NFR-7`, `BR-4`):** `build_server` enforces that only `create_playlist` has `read_only=False`. Every write requires an immutable `PlaylistProposal` snapshot approved via the separate local terminal (`youtube_mcp.approval`) and verified against account, channel, digest, expiry, and SQLite claim state.
 - **Per-tool quota observability (`FR-8.5`, `IR-1`):** `server.py` logs only tool name, status code, elapsed time in milliseconds, and `quota_units` delta on `stderr`, keeping `stdout` strictly reserved for MCP stdio frames and omitting tokens or user arguments.
+- **Optional browser transport:** The loopback browser serves bundled assets and uses the shared dispatcher. Terminal approval remains part of the playlist flow. [Browser design and safeguards](../adr/0005-local-browser-ui.md)
