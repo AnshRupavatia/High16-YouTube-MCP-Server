@@ -40,12 +40,24 @@ class Storage:
                 );
                 CREATE INDEX IF NOT EXISTS quota_reservations_day ON quota_reservations(day);
             """)
+            _add_column(db, "quota_attempts", "created_at", "REAL")
 
     @contextmanager
     def transaction(self) -> Iterator[sqlite3.Connection]:
         with closing(sqlite3.connect(self.path)) as db, db:
             db.execute("BEGIN IMMEDIATE")
             yield db
+
+
+def _add_column(db: sqlite3.Connection, table: str, column: str, kind: str) -> None:
+    """Migrate databases created before a column existed; earlier rows keep NULL."""
+    if column not in {row[1] for row in db.execute(f"PRAGMA table_info({table})")}:
+        try:
+            db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
+        except sqlite3.OperationalError as error:
+            # Another process opening the same database may have migrated it first.
+            if "duplicate column" not in str(error):
+                raise
 
 
 class ApiCache:

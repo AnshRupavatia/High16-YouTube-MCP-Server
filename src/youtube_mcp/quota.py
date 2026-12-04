@@ -172,7 +172,11 @@ class QuotaLedger:
                        WHERE id=?""",
                     (*remaining.values(), reservation),
                 )
-            db.execute("INSERT INTO quota_attempts VALUES (?, ?, ?, ?, ?)", (day, method, *cost.values()))
+            db.execute(
+                """INSERT INTO quota_attempts (day, method, course_units, search_calls, general_units, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?)""",
+                (day, method, *cost.values(), self.clock()),
+            )
         self._attempt_units.set(self._attempt_units.get() + cost.course_units)
 
     def status(self) -> dict:
