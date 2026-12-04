@@ -39,6 +39,9 @@ class Storage:
                     general_units INTEGER NOT NULL
                 );
                 CREATE INDEX IF NOT EXISTS quota_reservations_day ON quota_reservations(day);
+                CREATE TABLE IF NOT EXISTS quota_exhausted (
+                    day TEXT PRIMARY KEY, detected_at REAL NOT NULL
+                );
             """)
             _add_column(db, "quota_attempts", "created_at", "REAL")
 

@@ -469,6 +469,7 @@ The app does not use expired cache entries. They can stay on disk until that ent
 | `CONFIRMATION_REQUIRED` | Check that the preview meets all limits, then approve it in a terminal. |
 | `PROPOSAL_EXPIRED` | Create and approve a new proposal. |
 | `QUOTA_BUDGET_EXCEEDED` | Check `status`, reduce the request or wait until midnight Pacific time. |
+| `QUOTA_EXCEEDED` | YouTube reported the project's daily quota is used up. The server makes no further YouTube calls until midnight Pacific time; `quota_status` shows `youtube_quota_exhausted`. Cached results still work. |
 | `INVALID_INPUT` | Check the tool's current schema with `tools/list`. |
 | No skills are listed | Set `--skills-dir` to the absolute path of `skills`. |
 | The client cannot start the server | Check that the executable path is absolute and exists. Use `youtube-mcp --help` to test the installation. |
