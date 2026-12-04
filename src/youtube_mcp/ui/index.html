@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YouTube Explorer · High16</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#workspace">Skip to workspace</a>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true"></div>
+        <div><strong>YouTube Explorer</strong><span>High16 MCP Server</span></div>
+      </div>
+      <nav aria-label="Tools">
+        <div class="nav-group">
+          <p>Discover</p>
+          <button type="button" data-view="videos" aria-current="page"><span aria-hidden="true">◉</span>Similar videos</button>
+          <button type="button" data-view="channels"><span aria-hidden="true">▤</span>Similar channels</button>
+          <button type="button" data-view="details"><span aria-hidden="true">▹</span>Video details</button>
+        </div>
+        <div class="nav-group">
+          <p>Library</p>
+          <button type="button" data-view="recommendations"><span aria-hidden="true">✦</span>Recommendations</button>
+          <button type="button" data-view="engagement"><span aria-hidden="true">▥</span>Engagement</button>
+          <button type="button" data-view="playlists"><span aria-hidden="true">☷</span>Playlist builder</button>
+        </div>
+        <div class="nav-group">
+          <p>System</p>
+          <button type="button" data-view="status"><span aria-hidden="true">◌</span>Account &amp; quota</button>
+        </div>
+      </nav>
+    </aside>
+    <main id="workspace">
+      <header class="topbar">
+        <div>Workspace <span aria-hidden="true">/</span> <strong id="location">Similar videos</strong></div>
+        <span class="mode" id="mode">Connecting</span>
+      </header>
+      <section class="hero" aria-labelledby="heading">
+        <div class="hero-content">
+          <h1 id="heading" tabindex="-1">Discover similar videos</h1>
+          <p id="intro">Start with a YouTube video and find more like it.</p>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="orbit"></div><div class="art-screen"><div></div></div>
+        </div>
+      </section>
+      <p id="notice" class="notice" role="status" hidden></p>
+      <section class="panel" aria-labelledby="form-title">
+        <h2 id="form-title">Find similar videos</h2>
+        <form id="tool-form">
+          <div class="fields" id="fields"></div>
+          <div class="form-actions">
+            <button class="primary" id="submit" type="submit" disabled>Find videos <span aria-hidden="true">→</span></button>
+          </div>
+        </form>
+      </section>
+      <section class="results" aria-labelledby="results-title">
+        <div class="results-head">
+          <h2 id="results-title">Results</h2>
+          <span id="result-count"></span>
+        </div>
+        <p class="result-status" id="result-status" role="status">Results will appear here.</p>
+        <div id="result-body"></div>
+      </section>
+      <noscript><p class="notice">Enable JavaScript to run the tools.</p></noscript>
+    </main>
+  </div>
+</body>
+</html>

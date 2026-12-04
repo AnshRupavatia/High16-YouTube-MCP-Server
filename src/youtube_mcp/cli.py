@@ -23,7 +23,7 @@ from .provider import YouTubeDataProvider
 from .quota import DEFAULT_DAILY, DEFAULT_RESERVE, READ_ATTEMPTS, QuotaLedger
 from .recommendations import RecommendArgs, RecommendationService
 from .schemas import ToolError
-from .server import Tool, build_server, run_stdio
+from .server import Tool, build_server, build_tools, run_stdio, tool_dispatcher
 from .similarity import (
     GetVideoDetailsArgs,
     SimilarChannelsArgs,
@@ -32,6 +32,7 @@ from .similarity import (
     make_recommendation_scorer,
 )
 from .storage import ApiCache, Storage
+from .web import DEFAULT_PORT, serve_web
 
 
 def _config() -> DesktopClient:
@@ -98,11 +99,14 @@ def read_tools(provider, quota) -> list[Tool]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Manage local YouTube MCP authentication and the stdio server.")
-    parser.add_argument("command", choices=("login", "logout", "status", "run", "authorize-write", "live-check"))
+    parser = argparse.ArgumentParser(description="Manage YouTube MCP, its local browser interface and authentication.")
+    parser.add_argument("command", choices=("login", "logout", "status", "run", "web", "authorize-write", "live-check"))
     parser.add_argument("proposal_id", nargs="?")
     parser.add_argument("--skills-dir", type=Path, default=Path("skills"))
+    parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="Loopback port for the browser interface.")
     args = parser.parse_args(argv)
+    if args.command == "web" and not 0 <= args.port <= 65535:
+        parser.error("--port must be between 0 and 65535")
     if args.command == "authorize-write":
         if not args.proposal_id or not re.fullmatch(r"[a-f0-9]{32}", args.proposal_id):
             parser.error("authorize-write requires a valid proposal ID")
@@ -162,12 +166,17 @@ def main(argv: list[str] | None = None) -> int:
                 else:
                     logging.basicConfig(level=logging.WARNING)
                     logging.getLogger("youtube_mcp.server").setLevel(logging.INFO)
-                    server = build_server(
-                        PlaylistService(provider, quota, proposals), args.skills_dir,
-                        features=read_tools(provider, quota), auth_status=auth.status,
-                        call_quota_units=quota.attempt_units,
-                    )
-                    asyncio.run(run_stdio(server))
+                    playlists = PlaylistService(provider, quota, proposals)
+                    features = read_tools(provider, quota)
+                    if args.command == "web":
+                        dispatch = tool_dispatcher(build_tools(playlists, features, auth.status), quota.attempt_units)
+                        serve_web(dispatch, storage.path, args.port)
+                    else:
+                        server = build_server(
+                            playlists, args.skills_dir, features=features, auth_status=auth.status,
+                            call_quota_units=quota.attempt_units,
+                        )
+                        asyncio.run(run_stdio(server))
                     return 0
             print(json.dumps(result))
             return 0
