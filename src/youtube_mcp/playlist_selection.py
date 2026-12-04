@@ -17,19 +17,23 @@ def parse_duration(value: str) -> int:
 def select_videos(
     candidates: list[Video], request: PlaylistConstraints
 ) -> tuple[tuple[Video, ...], tuple[str, ...]]:
-    eligible = {}
+    verified: dict[str, Video] = {}
+    unverified: dict[str, Video] = {}
     for video in candidates:
         if not video.available or video.private or video.live:
             continue
         if not (request.min_seconds or 1) <= video.duration_seconds <= request.max_seconds:
             continue
-        if request.language and (
-            not video.language or video.language.lower() != request.language.lower()
-        ):
+        if request.language and video.language is None:
+            # FR-5.3: keep videos without language metadata, flagged "language not verified"
+            # in the preview, but only after every video whose language matches.
+            unverified.setdefault(video.id, video)
             continue
-        eligible.setdefault(video.id, video)
+        if request.language and video.language.lower() != request.language.lower():
+            continue
+        verified.setdefault(video.id, video)
 
-    videos = tuple(eligible.values())
+    videos = tuple(verified.values()) + tuple(v for k, v in unverified.items() if k not in verified)
     target = request.target_seconds
     if target is None:
         count = request.count or 10
