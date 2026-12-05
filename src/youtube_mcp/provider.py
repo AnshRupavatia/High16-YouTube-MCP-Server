@@ -83,6 +83,8 @@ def _status_error(status: int, reasons: set[str], resource: str, write: bool) ->
         return _error("UPSTREAM_ERROR", "YouTube is temporarily unavailable.", "Try again later.")
     if "videoNotFound" in reasons or (resource == "videos" and status == 404):
         return _error("VIDEO_UNAVAILABLE", "The video is unavailable.", "Choose an accessible video.")
+    if "playlistNotFound" in reasons or (resource == "playlistItems" and status == 404):
+        return _error("PLAYLIST_NOT_FOUND", "The playlist was not found.", "Choose an accessible playlist.")
     if resource == "playlistItems" and write and reasons & {"videoNotAllowed", "videoNotEmbeddable"}:
         return _error("ITEM_FORBIDDEN", "YouTube refused this playlist item.", "Choose another video.")
     return _error("UPSTREAM_ERROR", "YouTube rejected the request.", "Check access and the request parameters.")
@@ -99,14 +101,15 @@ def _reasons(response: httpx.Response) -> set[str]:
 def _video(item: dict) -> Video:
     snippet = item["snippet"]
     status = item.get("status", {})
+    raw_duration = item["contentDetails"].get("duration")
     language = snippet.get("defaultAudioLanguage") or snippet.get("defaultLanguage")
     if not isinstance(language, str) or len(language) > 35 or not LANGUAGE.fullmatch(language):
         language = None
     return Video(
         id=item["id"], title=snippet["title"], channel_id=snippet["channelId"],
         channel_title=snippet.get("channelTitle", ""), description=snippet.get("description", ""),
-        duration_seconds=parse_duration(item["contentDetails"]["duration"]),
-        tags=tuple(snippet.get("tags", [])), language=language,
+        duration_seconds=parse_duration(raw_duration) if raw_duration is not None else 0,
+        tags=tuple(snippet.get("tags") or ()), language=language,
         category=snippet.get("categoryId"), published_at=snippet.get("publishedAt"),
         private=status.get("privacyStatus") == "private",
         available=status.get("uploadStatus", "processed") == "processed",
@@ -274,7 +277,7 @@ class YouTubeDataProvider:
         )
         key = f"{kind}Id"
         pattern = VIDEO_ID if kind == "video" else CHANNEL_ID
-        ids = _normalized(lambda: [item["id"][key] for item in items])
+        ids = _normalized(lambda: [item["id"].get(key) for item in items])
         return list(dict.fromkeys(value for value in ids if isinstance(value, str) and pattern.fullmatch(value)))
 
     def search_videos(self, query: str, limit: int) -> list[str]:
@@ -337,7 +340,7 @@ class YouTubeDataProvider:
             limit=limit, pages=pages,
         )
         entries = _normalized(lambda: [
-            (item["contentDetails"]["videoId"], item.get("snippet", {}).get("publishedAt")) for item in items
+            (item["contentDetails"].get("videoId"), item.get("snippet", {}).get("publishedAt")) for item in items
         ])
         return [
             (video_id, added) for video_id, added in entries
@@ -358,7 +361,12 @@ class YouTubeDataProvider:
         source = channel if channel.uploads_id else self._channel(session, {"id": channel.id})
         if source is None or not source.uploads_id:
             return []
-        entries, _ = self._playlist_entries(session, source.uploads_id, limit, 1)
+        try:
+            entries, _ = self._playlist_entries(session, source.uploads_id, limit, 1)
+        except ToolError as error:
+            if error.code == "PLAYLIST_NOT_FOUND":
+                return []
+            raise
         return self._videos(session, list(dict.fromkeys(video_id for video_id, _ in entries)))
 
     def library(self) -> UserLibrary:
