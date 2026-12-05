@@ -412,3 +412,43 @@ def test_account_switch_before_write_leaves_approved_proposal_pending(adapter):
     assert exc.value.code == "ACCOUNT_CHANGED"
     assert store.get(proposal_id).state == "pending"
     assert len(requests) == 2
+
+
+def test_search_skips_items_missing_target_id(adapter):
+    def handler(request):
+        return httpx.Response(200, json={
+            "items": [
+                {"id": {"kind": "youtube#playlist", "playlistId": "PLignored"}},
+                {"id": {"kind": "youtube#video", "videoId": VIDEO_ID}},
+            ],
+        })
+
+    provider, _, _ = adapter(handler)
+    assert provider.search_videos("geoguessr", 10) == [VIDEO_ID]
+
+
+def test_uploads_returns_empty_on_missing_uploads_playlist(adapter):
+    channel = {
+        "id": CHANNEL_ID, "snippet": {"title": "Empty channel"},
+        "contentDetails": {"relatedPlaylists": {"uploads": "UUempty"}},
+    }
+
+    def handler(request):
+        if request.url.path.endswith("/channels"):
+            return httpx.Response(200, json={"items": [channel]})
+        return httpx.Response(404, json={"error": {"errors": [{"reason": "playlistNotFound"}]}})
+
+    provider, _, _ = adapter(handler)
+    resolved = provider.channel(CHANNEL_ID)
+    assert provider.uploads(resolved, 10) == []
+
+
+def test_video_without_duration_defaults_to_zero_when_content_details_present(adapter):
+    record = video_record()
+    record["snippet"]["liveBroadcastContent"] = "upcoming"
+    record["snippet"]["tags"] = None
+    record["contentDetails"] = {}
+
+    provider, _, _ = adapter(lambda _: httpx.Response(200, json={"items": [record]}))
+    video, = provider.videos([VIDEO_ID])
+    assert video.live and video.duration_seconds == 0 and video.tags == ()
